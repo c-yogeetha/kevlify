@@ -47,7 +47,7 @@ Kevlify is a full-stack web application with:
                       │
                       ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    SQLite Database (sql.js)                  │
+│         SQLite (local development) / PostgreSQL (production) │
 ├─────────────────────────────────────────────────────────────┤
 │  Tables                                                      │
 │  ├── users (id, email, password_hash, role, created_at)     │
@@ -66,7 +66,7 @@ Kevlify is a full-stack web application with:
 3. Backend validates credentials with bcryptjs
 4. Backend creates session, stores userId/role in session
 5. Frontend receives user data, updates AuthContext
-6. Subsequent requests include session cookie (SameSite: lax)
+6. Subsequent requests include an HTTP-only session cookie (SameSite=None in production)
 7. Protected routes check auth status via AuthContext
 ```
 
@@ -92,23 +92,19 @@ Kevlify is a full-stack web application with:
 4. If icon fails to load, falls back to Kevlify logo
 ```
 
-### Encryption Flow (Future Enhancement)
+### Live OTP Secret Storage (Current Implementation)
 
 ```
-Client-Side Encryption (Adding Account):
-1. User enters secret key
-2. User provides encryption password
-3. Frontend derives AES key using PBKDF2 (100k iterations)
-4. Frontend encrypts secret with AES-GCM
-5. Encrypted data sent to backend
-6. Backend stores encrypted blob (cannot decrypt)
-
-Client-Side Decryption (Viewing):
-1. User provides encryption password
-2. Frontend derives same AES key
-3. Frontend decrypts stored secret
-4. Frontend generates OTP codes
+1. User enters a Base32 OTP seed in the browser
+2. The frontend sends the seed to the authenticated Express API
+3. The API stores it in accounts.secret_encrypted in PostgreSQL
+4. The authenticated accounts endpoint returns the stored field
+5. The browser uses the seed to generate TOTP/HOTP codes
 ```
+
+The `secret_encrypted` column name is historical: the current account API does not encrypt this value. Client-side encryption of live OTP seeds, a vault unlock flow, and an existing-record migration are future work. The hosted deployment must only be used with dummy data until those controls are implemented and tested.
+
+The separate `.authpro` backup export is encrypted client-side with PBKDF2 and AES-GCM. This protects exported backup files, not live database records.
 
 ## Security Layers
 
@@ -116,7 +112,7 @@ Client-Side Decryption (Viewing):
 2. **Authentication**: Session-based with secure cookies (SameSite: lax)
 3. **Authorization**: Role-based (admin/user) via middleware
 4. **Password Storage**: bcryptjs (12 rounds)
-5. **Secret Storage**: Client-side AES-GCM encryption (optional)
+5. **Secret Storage**: Live OTP seeds are currently stored in the database without application-level encryption; demo data only
 6. **Headers**: Helmet.js for security headers
 7. **Input Validation**: express-validator on all inputs
 

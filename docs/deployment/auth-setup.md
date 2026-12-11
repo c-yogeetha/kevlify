@@ -30,10 +30,10 @@ This guide explains how to set up and use **Google OAuth 2.0** and **PIN/Passwor
 5. Choose **Web application** as the application type
 6. Add **Authorized JavaScript origins**:
    - `http://localhost:5173` (for local development)
-   - `https://kevlify.onrender.com` (for production)
+   - `https://kevlify-client-ydg9.onrender.com` (for production)
 7. Add **Authorized redirect URIs**:
    - `http://localhost:5173` (for local development)
-   - `https://kevlify.onrender.com` (for production)
+   - `https://kevlify-client-ydg9.onrender.com` (for production)
 8. Click **Create**
 9. Copy the **Client ID** and **Client Secret**
 
@@ -59,7 +59,7 @@ GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-google-client-secret
 
 # CORS (comma-separated origins)
-CORS_ORIGINS=http://localhost:5173,https://kevlify.onrender.com
+CORS_ORIGINS=http://localhost:5173,https://kevlify-client-ydg9.onrender.com
 ```
 
 ### Backend Routes
@@ -162,7 +162,7 @@ The application **automatically detects** the current origin using `window.locat
 You don't need to manually configure URLs for different environments. The app dynamically adapts based on:
 
 - **Local development**: `http://localhost:5173`
-- **Production**: `https://kevlify.onrender.com`
+- **Production**: `https://kevlify-client-ydg9.onrender.com`
 
 ### Example: CORS Configuration
 
@@ -243,7 +243,7 @@ Your **encryption keys** are stored locally in your browser. If you:
 4. Click **"Export Backup"**
 5. Save the JSON file securely
 
-> The backup file contains encrypted OTP data. You'll need your **main password** to restore it.
+> The backup file contains encrypted OTP data. You'll need your **backup password** to restore it.
 
 ### How to Restore from Backup
 
@@ -252,7 +252,7 @@ Your **encryption keys** are stored locally in your browser. If you:
 1. Navigate to `/login`
 2. Click **"Restore from Backup"** link
 3. Upload your backup JSON file
-4. Enter your main password
+4. Enter the backup password you chose when exporting it
 5. Your account and OTPs will be restored
 
 #### Option 2: From Settings
@@ -270,7 +270,7 @@ Backups include:
 - `backup_date`: Timestamp of backup creation
 - `user_email`: Email associated with the backup
 - `version`: Backup format version
-- `accounts`: Encrypted OTP accounts
+- `accounts`: OTP account records (not encrypted at rest in the current build)
 - `categories`: Custom categories
 
 ---
@@ -341,7 +341,7 @@ Backups include:
    PORT=3001
    SESSION_SECRET=<generate using: openssl rand -base64 32>
    DATABASE_PATH=./data/kevlify.db
-   CORS_ORIGINS=https://kevlify.onrender.com
+   CORS_ORIGINS=https://kevlify-client-ydg9.onrender.com
    GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
    GOOGLE_CLIENT_SECRET=your-google-client-secret
    ```
@@ -411,7 +411,7 @@ Backups include:
 **Solution**:
 1. Use "Restore from Backup" on login page
 2. Upload backup file
-3. Enter main password
+3. Enter backup password
 4. Access will be restored
 
 ---
@@ -431,12 +431,12 @@ Backups include:
 - ✅ PIN is UI-only - does NOT encrypt data
 - ❌ **Do not** rely on PIN for security - it's only a convenience lock
 
-### 3. Encryption
+### 3. Encryption status
 
-- ✅ OTP secrets are encrypted using main password
-- ✅ Encryption happens client-side (Web Crypto API)
-- ✅ Server cannot decrypt secrets (zero-knowledge architecture)
-- ❌ **Do not** forget your main password - it cannot be recovered
+- ✅ `.authpro` backup exports are encrypted client-side using PBKDF2 and AES-GCM.
+- ❌ Live OTP seeds are currently sent to the API and stored in PostgreSQL without application-level encryption.
+- ❌ A vault unlock flow and zero-knowledge storage for live OTP seeds are not implemented.
+- ⚠️ Use dummy data only. Do not store real 2FA seeds in the hosted deployment.
 
 ### 4. Backups
 
@@ -460,6 +460,6 @@ Backups include:
 - **PIN Lock**: Local UI gate for convenience (not encryption)
 - **Backup/Restore**: Critical for data recovery
 - **Dynamic Config**: Automatic environment detection
-- **Zero-Knowledge**: Server cannot decrypt your OTP secrets
+- **Live OTP vault encryption**: Not yet implemented; see [security.md](../security.md).
 
 For questions or issues, please refer to the main [README.md](README.md) or contact the development team.

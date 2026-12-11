@@ -49,9 +49,9 @@ function About() {
                             one-time passwords (TOTP) and HMAC-based one-time passwords (HOTP).
                         </p>
                         <p>
-                            Unlike mobile-only apps, Kevlify runs entirely in your browser with
-                            client-side encryption, giving you secure access to your 2FA codes
-                            from any device with an internet connection.
+                            Kevlify provides a browser-based interface and account synchronization through
+                            its backend. The current hosted version is a demonstration build and should only
+                            be used with dummy authenticator data.
                         </p>
                         <p>
                             Our mission is to make strong authentication accessible to everyone
@@ -88,8 +88,8 @@ function About() {
                         <div className="highlight-number">02</div>
                         <h3>Backup & Restore</h3>
                         <p>
-                            Backup your authenticators with strong client-side encryption.
-                            Never lose access to your accounts.
+                            Export backup files protected with a password-derived AES-GCM key. Keep the
+                            backup password safe; it is needed to restore the file.
                         </p>
                     </div>
 
@@ -122,10 +122,10 @@ function About() {
 
                     <div className="highlight-card scroll-reveal">
                         <div className="highlight-number">06</div>
-                        <h3>Client-Side Encryption</h3>
+                        <h3>Current Security Limitation</h3>
                         <p>
-                            Your secrets are encrypted in your browser before being stored.
-                            Zero-knowledge architecture.
+                            Live OTP seeds are currently stored in the server-side database without
+                            application-level encryption. Do not use real 2FA secrets in this hosted build.
                         </p>
                     </div>
                 </div>
@@ -141,32 +141,33 @@ function About() {
                     </div>
                     <div className="column-text scroll-reveal">
                         <span className="section-label">Security</span>
-                        <h2>How we protect you</h2>
+                        <h2>Security controls and current limitations</h2>
                         <p>
-                            Kevlify uses the Web Crypto API for client-side encryption. Your
-                            authentication secrets are encrypted using AES-GCM with keys derived
-                            from your password via PBKDF2 with 100,000 iterations.
+                            Account passwords are hashed with bcrypt, and authenticated sessions use
+                            HTTP-only cookies over HTTPS. The encrypted .authpro backup export is
+                            protected in the browser using AES-GCM with a PBKDF2-derived key.
                         </p>
-                        <p>
-                            The encrypted data is stored on our servers, but without your
-                            encryption password, it cannot be decrypted — not even by us.
+                        <p role="alert">
+                            The backup encryption does not protect live OTP records in the database.
+                            Application-level encryption for live OTP seeds and a secure vault unlock
+                            flow have not yet been implemented. Use dummy data only.
                         </p>
                         <div className="security-specs">
                             <div className="spec-item">
-                                <strong>Key Derivation</strong>
-                                <span>PBKDF2 with SHA-256</span>
+                                <strong>Password Hashing</strong>
+                                <span>bcrypt (12 rounds)</span>
                             </div>
                             <div className="spec-item">
-                                <strong>Iterations</strong>
-                                <span>100,000</span>
+                                <strong>Session Cookie</strong>
+                                <span>HTTP-only, Secure in production</span>
                             </div>
                             <div className="spec-item">
-                                <strong>Encryption</strong>
+                                <strong>Backup Encryption</strong>
                                 <span>AES-256-GCM</span>
                             </div>
                             <div className="spec-item">
-                                <strong>Architecture</strong>
-                                <span>Zero-Knowledge</span>
+                                <strong>Key Derivation</strong>
+                                <span>PBKDF2 with SHA-256</span>
                             </div>
                         </div>
                     </div>
@@ -188,7 +189,7 @@ function About() {
                         </p>
                         <div className="cta-buttons">
                             <a
-                                href="https://github.com/kevlify/authenticator"
+                                href="https://github.com/c-yogeetha/kevlify"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="btn-secondary"

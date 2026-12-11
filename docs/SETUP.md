@@ -13,8 +13,8 @@ Before identifying, ensure you have the following installed:
 
 1.  **Clone the repository**
     ```bash
-    git clone https://github.com/kevlify/authenticator.git
-    cd kevlify-authenticator
+    git clone -b yogeetha https://github.com/c-yogeetha/kevlify.git
+    cd kevlify
     ```
 
 2.  **Install dependencies**
@@ -24,13 +24,13 @@ Before identifying, ensure you have the following installed:
     ```
 
 3.  **Environment Configuration**
-    Create a `.env` file in the root directory by copying the example:
+    Create separate environment files for the backend and frontend:
     ```bash
-    cp .env.example .env
-    # On Windows PowerShell: copy .env.example .env
+    cp server/.env.example server/.env
+    cp client/.env.example client/.env
+    # On Windows PowerShell, use Copy-Item instead of cp if needed.
     ```
-    
-    Update the `.env` file with your specific configuration if needed (e.g., custom session secret).
+    Set a local `SESSION_SECRET` in `server/.env`. For local development, the backend uses SQLite unless `DATABASE_URL` is configured.
 
 ## Running Locally (Development)
 

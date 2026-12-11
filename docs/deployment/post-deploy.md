@@ -101,9 +101,8 @@ You will create two services on [Render](https://dashboard.render.com): one for 
    | `NODE_ENV` | `production` |
    | `PORT` | `3001` |
    | `SESSION_SECRET` | *Generate a random string* |
-   | `CORS_ORIGINS` | `https://kevlify-client.onrender.com` |
-   | `GOOGLE_CLIENT_ID` | *From your client_secret.json* |
-   | `GOOGLE_CLIENT_SECRET` | *From your client_secret.json* |
+   | `CORS_ORIGINS` | `https://kevlify-client-ydg9.onrender.com` |
+   Google OAuth is optional. Do not add placeholder values; configure valid OAuth credentials only when enabling Google sign-in.
 
    **Remove** `DATABASE_PATH` variable (it's only for local dev).
 
@@ -136,7 +135,7 @@ You will create two services on [Render](https://dashboard.render.com): one for 
 1. **Update Backend CORS**:
    - Go to `kevlify-backend` on Render dashboard.
    - Go to **Environment**.
-   - Edit `CORS_ORIGINS` to match your actual frontend URL (e.g., `https://kevlify-client.onrender.com`).
+   - Edit `CORS_ORIGINS` to match your actual frontend URL (e.g., `https://kevlify-client-ydg9.onrender.com`).
    - Saving triggers a redeploy.
 
 2. **Configure Frontend Proxy** (Critical - API calls won't work without this):
@@ -148,7 +147,7 @@ You will create two services on [Render](https://dashboard.render.com): one for 
    - Go to **Environment** tab.
    - Add this variable:
      - **Key**: `VITE_API_URL`
-     - **Value**: `https://kevlify-backend.onrender.com` (your actual backend URL)
+     - **Value**: `https://kevlify-backend-ydg9.onrender.com` (your actual backend URL)
    - Save and redeploy.
    
    > ✅ **Note**: Your frontend code (`client/src/services/api.js`) is already configured to use this variable. No code changes needed!
@@ -160,7 +159,7 @@ You will create two services on [Render](https://dashboard.render.com): one for 
      server: {
        proxy: {
          '/api': {
-           target: 'https://kevlify-backend.onrender.com',
+           target: 'https://kevlify-backend-ydg9.onrender.com',
            changeOrigin: true
          }
        }
@@ -181,9 +180,9 @@ You will create two services on [Render](https://dashboard.render.com): one for 
 1. Go to [Google Cloud Console](https://console.cloud.google.com).
 2. APIs & Services -> Credentials -> Your OAuth 2.0 Client.
 3. Update **Authorized JavaScript origins**:
-   - Add: `https://kevlify-client.onrender.com` (Your frontend URL)
+   - Add: `https://kevlify-client-ydg9.onrender.com` (Your frontend URL)
 4. Update **Authorized redirect URIs**:
-   - Add: `https://kevlify-client.onrender.com`
+   - Add: `https://kevlify-client-ydg9.onrender.com`
 5. Save.
 
 ---
@@ -194,7 +193,7 @@ You will create two services on [Render](https://dashboard.render.com): one for 
 
 1. **Visit Frontend URL**: Ensure site loads.
 2. **Test Register/Login**: Creates user in DB.
-3. **Test Google Sign-In**: Pop-up should work and redirect correctly.
+3. **Google Sign-In**: test only after valid OAuth client IDs are configured; it is not enabled on the current deployment.
 4. **Test Backups**: Settings -> Export Backup (try Encrypted .authpro).
 
 ### 🔄 Making Updates

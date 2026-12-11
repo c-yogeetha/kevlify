@@ -17,11 +17,11 @@ Your frontend is already set up to use `VITE_API_URL` for production deployments
 
 ### What You Need to Do on Render
 
-1. Go to your **`kevlify-client`** Static Site on Render
+1. Go to your **`kevlify-client-ydg9`** Static Site on Render
 2. Go to **Environment** tab
 3. Add environment variable:
    - **Key**: `VITE_API_URL`
-   - **Value**: `https://kevlify-backend.onrender.com` (your actual backend URL)
+   - **Value**: `https://kevlify-backend-ydg9.onrender.com` (your actual backend URL)
 4. Save (triggers rebuild)
 
 That's it! No code changes needed.

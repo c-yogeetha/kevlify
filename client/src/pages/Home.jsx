@@ -47,8 +47,8 @@ function Home() {
                         <span className="title-line accent">Digital Identity</span>
                     </h1>
                     <p className="hero-description">
-                        Open-source two-factor authentication with client-side encryption.
-                        Your secrets never leave your browser unencrypted.
+                        Open-source two-factor authentication for managing your TOTP and HOTP accounts.
+                        This hosted build is a demonstration and should be used with dummy data only.
                     </p>
                     <div className="hero-cta">
                         <Link to="/register" className="btn-primary">
@@ -79,11 +79,11 @@ function Home() {
                         <div className="feature-icon">
                             <img
                                 src="/images/icons/encryption.png"
-                                alt="Encryption icon - padlock with key representing client-side encryption"
+                                alt="Account sync icon"
                             />
                         </div>
-                        <h3>Client-Side Encryption</h3>
-                        <p>Your secrets are encrypted in your browser using AES-GCM before storage. We can never see them.</p>
+                        <h3>Account Sync</h3>
+                        <p>Sign in to access your saved authenticator entries from the hosted application.</p>
                     </article>
 
                     <article className="feature-card scroll-reveal">
@@ -147,28 +147,29 @@ function Home() {
                 <div className="security-content">
                     <div className="security-text scroll-reveal">
                         <span className="section-label">Security</span>
-                        <h2 className="section-title">Your privacy is our priority</h2>
+                        <h2 className="section-title">Security controls and current status</h2>
                         <p>
-                            Kevlify uses the Web Crypto API for client-side encryption. Your authentication
-                            secrets are encrypted using AES-GCM with keys derived from your password via
-                            PBKDF2 with 100,000 iterations.
+                            Account passwords are hashed with bcrypt, and authenticated sessions use
+                            HTTP-only cookies over HTTPS. Password-protected .authpro backup exports are
+                            encrypted in the browser with AES-GCM and a PBKDF2-derived key.
                         </p>
-                        <p>
-                            The encrypted data is stored on our servers, but without your encryption password,
-                            it cannot be decrypted — not even by us.
+                        <p role="alert">
+                            Important: live OTP seeds are currently stored in the server-side database without
+                            application-level encryption. Do not add real 2FA secrets to this hosted build.
+                            Use dummy data only until a properly tested encrypted-vault and unlock flow is released.
                         </p>
                         <ul className="security-list">
                             <li>
                                 <span className="check-icon">✓</span>
-                                AES-256-GCM encryption
+                                bcrypt password hashing
                             </li>
                             <li>
                                 <span className="check-icon">✓</span>
-                                PBKDF2 key derivation
+                                HTTP-only session cookies
                             </li>
                             <li>
                                 <span className="check-icon">✓</span>
-                                Zero-knowledge architecture
+                                Encrypted .authpro backup exports
                             </li>
                             <li>
                                 <span className="check-icon">✓</span>
@@ -188,7 +189,7 @@ function Home() {
             <section className="cta-section scroll-reveal">
                 <div className="cta-content">
                     <h2>Ready to secure your accounts?</h2>
-                    <p>Join thousands of users who trust Kevlify for their 2FA needs.</p>
+                    <p>Try the authenticator with test accounts and dummy secrets.</p>
                     <Link to="/register" className="btn-primary large">
                         Create Free Account
                         <span className="btn-arrow">→</span>

@@ -174,8 +174,8 @@ function Settings() {
                     <div className="backup-warning">
                         <strong>⚠️ Always keep a backup!</strong>
                         <p>
-                            Your encryption keys are stored locally. If you clear browser data
-                            without a backup, you'll lose access to your OTP secrets.
+                            Your .authpro backup is protected by the password you choose when exporting.
+                            Keep that password and a copy of the backup safe; the backup cannot be restored without it.
                         </p>
                     </div>
 
@@ -235,10 +235,10 @@ function Settings() {
                 <div className="settings-card">
                     <div className="setting-row">
                         <div>
-                            <strong>Client-Side Encryption</strong>
-                            <p>Your secrets are encrypted in your browser using AES-GCM.</p>
+                            <strong>Live OTP Secret Storage</strong>
+                            <p>Live OTP seeds are currently stored in the server database without application-level encryption. Use dummy data only; do not add real 2FA secrets.</p>
                         </div>
-                        <span className="badge success">Enabled</span>
+                        <span className="badge">Not encrypted</span>
                     </div>
                 </div>
             </section>

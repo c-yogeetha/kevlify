@@ -11,10 +11,12 @@ Kevlify Authenticator is a **web implementation** of the concepts pioneered by [
 **Key Differences:**
 - 🌐 **Cross-Platform**: Works on desktop, mobile, and tablets without installation
 - ☁️ **Cloud-Ready**: Optional cloud sync via user accounts (Stratum is offline-first)
-- 🔐 **Google OAuth**: Sign in with Google (in addition to traditional email/password)
+- 🔐 **Account authentication**: Email/password sign-in. Google OAuth is optional and is not configured on this deployment.
 - 🗄️ **Hybrid Database**: SQLite for local development, PostgreSQL for production
 
-**Access the Project at:**: [Kevlify Authenticator](https://kevlify-client.onrender.com) (Note that log in with Google is still a test feature, and that this authenticator isn't registered with Google as of late, so **this feature isn't working**)
+**Live deployment:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com)
+
+> **Security status:** This deployment is for demonstration with dummy data only. Live OTP seeds are currently stored in the server-side PostgreSQL database without application-level encryption. Do not add real authenticator secrets until client-side vault encryption and its key-management flow are implemented and tested.
 
 **Credit**: This project builds upon the excellent foundation and ideas from [Stratum Auth](https://github.com/stratumauth/app). We highly recommend their Android app for mobile users seeking a privacy-focused, offline-first 2FA solution.
 
@@ -23,15 +25,14 @@ Kevlify Authenticator is a **web implementation** of the concepts pioneered by [
 ## ✨ Features
 
 ### 🔐 Security & Privacy
-- **Client-Side Encryption** - Secrets encrypted in your browser using AES-256-GCM
-- **Zero-Knowledge Architecture** - Server cannot decrypt your OTP secrets
-- **Encrypted Backups** - Export `.authpro` files with password-based encryption (PBKDF2 + AES-GCM)
+- **Encrypted Backup Exports** - Export `.authpro` files using a password-derived key (PBKDF2 + AES-GCM). This protects the exported backup file; it does not currently encrypt live OTP secrets in the database.
+- **Transparent security status** - Live OTP secrets are not yet encrypted at rest by the application; use dummy data only.
 - **PIN/Password Gate** - Optional UI lock for additional security (like a screen lock)
 - **Role-Based Access Control** - Admin and user roles with different permissions
 - **Secure Sessions** - HTTP-only, SameSite cookies with bcryptjs password hashing
 
 ### 🎨 User Experience
-- **🔑 Google OAuth** - Sign in with your Google account (no password required)
+- **Email/password authentication** - Account registration and sign-in with bcrypt password hashing. Google OAuth is optional and currently not configured on the live deployment.
 - **📱 QR Code Scanning** - Add accounts by scanning QR codes with your camera
 - **🎨 Theme System** - Choose between Light, Dark, or System Default themes
 - **🏷️ 300+ Service Icons** - Automatic brand icon matching for popular services
@@ -57,10 +58,10 @@ Kevlify Authenticator is a **web implementation** of the concepts pioneered by [
 | Backend | Express.js + Node.js |
 | Database (Dev) | SQLite (sql.js) |
 | Database (Prod) | PostgreSQL |
-| Authentication | Google OAuth 2.0 + bcryptjs |
+| Authentication | Express sessions + bcryptjs (email/password); optional Google OAuth not configured |
 | OTP Generation | otpauth |
 | QR Scanning | html5-qrcode |
-| Encryption | Web Crypto API (AES-GCM + PBKDF2) |
+| Backup encryption | Web Crypto API (AES-GCM + PBKDF2 for `.authpro` exports) |
 | Testing | Playwright |
 | Deployment | Render (Blueprint) |
 
@@ -77,7 +78,7 @@ Kevlify Authenticator is a **web implementation** of the concepts pioneered by [
 ```bash
 # Clone the repository
 git clone https://github.com/c-yogeetha/kevlify.git
-cd kevlify-auth
+cd kevlify
 
 # Install all dependencies (client + server)
 npm run install:all
@@ -91,7 +92,7 @@ cp client/.env.example client/.env
 npm run dev
 ```
 
-The app will be available at kevlify-client.onrender.com/
+The local frontend is available at `http://localhost:5173`. The deployed frontend is [https://kevlify-client-ydg9.onrender.com](https://kevlify-client-ydg9.onrender.com).
 
 For detailed setup instructions, see [docs/SETUP.md](docs/SETUP.md).
 
@@ -187,8 +188,8 @@ Kevlify implements multiple layers of security:
 
 - **Password Hashing**: bcryptjs with 12 rounds
 - **Session Management**: Secure, HTTP-only, SameSite=None cookies
-- **Client-Side Encryption**: AES-256-GCM with PBKDF2 key derivation (100k iterations)
-- **Zero-Knowledge Architecture**: Server cannot decrypt your OTP secrets
+- **Encrypted Backups**: `.authpro` exports use AES-256-GCM with PBKDF2 key derivation (100,000 iterations)
+- **Live OTP storage limitation**: Live OTP seeds are not yet encrypted at application level in the database; the hosted deployment is demo-only.
 - **Role-Based Access Control**: Admin and user roles
 - **CORS Protection**: Configured for cross-origin security
 - **Helmet.js**: Security headers for Express
@@ -255,7 +256,7 @@ Contributions are welcome! Please:
 
 ## 🔗 Links
 
-- **Live Demo**: [Coming Soon]
-- **GitHub**: [kevlify-auth](https://github.com/c-yogeetha/kevlify)
+- **Live Demo**: [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com)
+- **GitHub**: [c-yogeetha/kevlify](https://github.com/c-yogeetha/kevlify)
 - **Stratum Auth** (Inspiration): [stratumauth/app](https://github.com/stratumauth/app)
 

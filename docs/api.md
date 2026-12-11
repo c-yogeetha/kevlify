@@ -84,6 +84,8 @@ Create a new user account.
 ### List Accounts
 `GET /api/accounts`
 
+> **Security note:** `secret_encrypted` is a legacy field name. In the current implementation, this value is the raw Base32 OTP seed, not ciphertext. Use dummy seeds only; live-vault encryption is not implemented.
+
 **Response:** `200 OK`
 ```json
 {
@@ -93,7 +95,7 @@ Create a new user account.
       "type": 2,
       "issuer": "Google",
       "username": "user@gmail.com",
-      "secret_encrypted": "encrypted_base64_string",
+      "secret_encrypted": "BASE32_TEST_SEED",
       "algorithm": 0,
       "digits": 6,
       "period": 30,
@@ -113,7 +115,7 @@ Create a new user account.
 {
   "issuer": "Google",
   "username": "user@gmail.com",
-  "secret_encrypted": "encrypted_base64_string",
+  "secret_encrypted": "BASE32_TEST_SEED",
   "type": 2,
   "algorithm": 0,
   "digits": 6,

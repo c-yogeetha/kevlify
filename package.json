@@ -1,7 +1,7 @@
 {
   "name": "kevlify-authenticator",
   "version": "1.0.0",
-  "description": "Secure 2FA authenticator for the web with client-side encryption",
+  "description": "Open-source web authenticator for TOTP and HOTP accounts",
   "main": "server/server.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
