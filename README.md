@@ -14,7 +14,7 @@ Kevlify Authenticator is a **web implementation** of the concepts pioneered by [
 - 🔐 **Account authentication**: Email/password sign-in. Google OAuth is optional and is not configured on this deployment.
 - 🗄️ **Hybrid Database**: SQLite for local development, PostgreSQL for production
 
-**Live deployment:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com)
+**Live app:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com) · [Backend health](https://kevlify-backend-ydg9.onrender.com/api/health) · [Manual QA checklist](docs/MANUAL_TESTING.md)
 
 > **Security status:** This deployment is for demonstration with dummy data only. Live OTP seeds are currently stored in the server-side PostgreSQL database without application-level encryption. Do not add real authenticator secrets until client-side vault encryption and its key-management flow are implemented and tested.
 
@@ -137,7 +137,7 @@ kevlify-authenticator/
 | Home | `/` | Landing page with features |
 | About | `/about` | About Kevlify, features, security info |
 | Contact | `/contact` | Team information and values |
-| Login | `/login` | User login (email or Google) |
+| Login | `/login` | Email/password login (Google sign-in is not configured on the live deployment) |
 | Register | `/register` | User registration |
 | Authenticator | `/app` | Main 2FA dashboard (protected) |
 | Settings | `/settings` | User settings, backup/restore (protected) |
@@ -146,7 +146,7 @@ kevlify-authenticator/
 
 ## 🧪 Testing
 
-```bash
+**Manual testing:** Follow the [Manual QA Checklist](docs/MANUAL_TESTING.md). It includes the live URL, test cases, expected results, and known unsupported features. Use dummy OTP data only.\n\n```bash
 # Install Playwright browsers
 npx playwright install
 
