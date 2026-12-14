@@ -10,6 +10,7 @@ function issueCsrfToken(req, res) {
     res.setHeader('Pragma', 'no-cache');
     req.session.save((error) => {
         if (error) {
+            console.error('CSRF session persistence failed:', error.message);
             return res.status(500).json({ error: 'Could not initialize request security token.' });
         }
         return res.json({ csrfToken: req.session.csrfToken });

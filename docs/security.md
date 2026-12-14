@@ -28,7 +28,7 @@ A compromised, unlocked browser, malicious extension, or script execution caused
 - State-changing API requests require a session-bound CSRF token.
 - Login and registration endpoints have rate limits; Google login is also throttled.
 - Password and Google authentication regenerate the session ID.
-- The session cookie and PostgreSQL session table were versioned to avoid reusing old sessions.
+- The session cookie is versioned to avoid reusing old sessions; the existing PostgreSQL session table is reused.
 - PostgreSQL connections require certificate verification.
 - The Render static frontend has a Content-Security-Policy, anti-framing, content-type, referrer, and permissions headers.
 - Old plaintext account/category/backup endpoints are disabled (HTTP 410).

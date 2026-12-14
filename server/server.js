@@ -90,7 +90,7 @@ const sessionPool = process.env.DATABASE_URL
     ? new Pool(getVerifiedPgConfig(process.env.DATABASE_URL))
     : null;
 const sessionStore = sessionPool
-    ? new PgSession({ pool: sessionPool, createTableIfMissing: true, tableName: 'user_sessions_v2' })
+    ? new PgSession({ pool: sessionPool, createTableIfMissing: true, tableName: 'user_sessions' })
     : undefined;
 
 app.use(session({
