@@ -4,7 +4,7 @@ function AddAccountForm({ onSubmit, categories }) {
     const [formData, setFormData] = useState({
         issuer: '',
         username: '',
-        secret_encrypted: '',
+        secret: '',
         type: 2,
         algorithm: 0,
         digits: 6,
@@ -33,7 +33,7 @@ function AddAccountForm({ onSubmit, categories }) {
             setError('Issuer/Service name is required');
             return;
         }
-        if (!formData.secret_encrypted.trim()) {
+        if (!formData.secret.trim()) {
             setError('Secret key is required');
             return;
         }
@@ -41,6 +41,7 @@ function AddAccountForm({ onSubmit, categories }) {
         setLoading(true);
         try {
             await onSubmit(formData);
+            setFormData({ issuer: '', username: '', secret: '', type: 2, algorithm: 0, digits: 6, period: 30, category_id: '' });
         } catch (err) {
             setError(err.message || 'Failed to add account');
         } finally {
@@ -78,16 +79,18 @@ function AddAccountForm({ onSubmit, categories }) {
             </div>
 
             <div className="form-group">
-                <label htmlFor="secret_encrypted">Secret Key *</label>
+                <label htmlFor="secret">Secret Key *</label>
                 <input
-                    id="secret_encrypted"
-                    name="secret_encrypted"
-                    type="text"
-                    value={formData.secret_encrypted}
+                    id="secret"
+                    name="secret"
+                    type="password"
+                    value={formData.secret}
                     onChange={handleChange}
                     placeholder="Base32 encoded secret"
                     required
                     autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck="false"
                 />
             </div>
 
@@ -120,11 +123,8 @@ function AddAccountForm({ onSubmit, categories }) {
                     <div className="form-row">
                         <div className="form-group">
                             <label htmlFor="type">Type</label>
-                            <select id="type" name="type" value={formData.type} onChange={handleChange}>
-                                <option value={2}>TOTP</option>
-                                <option value={1}>HOTP</option>
-                                <option value={4}>Steam</option>
-                            </select>
+                            <input id="type" type="text" value="TOTP only" readOnly disabled />
+                            <small>HOTP and Steam are disabled until they are implemented and independently tested.</small>
                         </div>
 
                         <div className="form-group">

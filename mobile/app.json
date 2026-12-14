@@ -40,7 +40,8 @@
         {
           "faceIDPermission": "Allow Kevlify to verify your identity before opening your vault."
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

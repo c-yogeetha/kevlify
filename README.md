@@ -15,9 +15,9 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 - 🗄️ **Hybrid Database**: SQLite for local development, PostgreSQL for production
 
 **Live demo:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com) · [Backend health](https://kevlify-backend-ydg9.onrender.com/api/health) · [Manual QA checklist](docs/MANUAL_TESTING.md)
-**Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Remediation and release gates](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile prototype](mobile/README.md)
+**Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Current release status](docs/SECURITY_RELEASE_STATUS.md) · [Remediation plan](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile app](mobile/README.md)
 
-> **Security status — NOT FOR REAL ACCOUNTS:** This deployment is for demonstration with dummy data only. The audit confirms that live OTP seeds are stored in plaintext in PostgreSQL and returned in authenticated API responses and backup JSON. The encrypted .authpro export is encrypted only after the raw response reaches the browser. Do not add real authenticator secrets. See the [security audit](docs/SECURITY_AUDIT_2026-12-14.md) and [remediation plan](docs/SECURITY_REMEDIATION_PLAN.md).
+> **Deployment status — NOT YET LIVE:** The security implementation is on `security/real-account-readiness`; Render still deploys `yogeetha`. The current website must still be treated as demo-only until the tested changes are merged, deployed, and live smoke-tested. Do not add real OTP secrets to the current deployment. See the [release status](docs/SECURITY_RELEASE_STATUS.md).
 
 **Credit**: This project builds upon the excellent foundation and ideas from [Stratum Auth](https://github.com/stratumauth/app). We highly recommend their Android app for mobile users seeking a privacy-focused, offline-first 2FA solution.
 
@@ -26,11 +26,11 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 ## ✨ Features
 
 ### 🔐 Security & Privacy
-- **Encrypted Backup Exports** - Export `.authpro` files using a password-derived key (PBKDF2 + AES-GCM). This protects the exported backup file; it does not currently encrypt live OTP secrets in the database.
-- **Transparent security status** - Live OTP secrets are not yet encrypted at rest by the application; use dummy data only.
+- **Encrypted vault (security branch)** - Browser-side AES-256-GCM vault encryption with a passphrase-wrapped random key. The server stores ciphertext only after the security branch is deployed.
+- **Security release status** - Deployment and live Neon verification are still pending; see the release-status document before entering real OTP seeds.
 - **Vault protection** - Not implemented in the current web deployment; the PIN helper is not an active or cryptographic vault lock.
 - **Role-Based Access Control** - Admin and user roles with different permissions
-- **Session controls** - HTTP-only session cookies and bcryptjs password hashing are present; session fixation, CSRF, and throttling hardening remain open.
+- **Session controls (security branch)** - HTTP-only cookies, session rotation, session-bound CSRF tokens, login throttling, and PostgreSQL TLS verification are implemented and covered by local tests.
 
 ### 🎨 User Experience
 - **Email/password authentication** - Account registration and sign-in with bcrypt password hashing. Google OAuth is optional and currently not configured on the live deployment.

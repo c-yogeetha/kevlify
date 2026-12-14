@@ -656,3 +656,49 @@
         margin-bottom: 2rem;
     }
 }
+/* Encrypted vault setup and lock screen */
+.vault-gate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: min(70vh, 760px);
+}
+
+.vault-gate-card {
+    width: min(100%, 620px);
+    padding: clamp(24px, 5vw, 42px);
+    border: 1px solid var(--color-border, rgba(128, 128, 128, 0.25));
+}
+
+.vault-lock-icon {
+    font-size: 2rem;
+    margin-bottom: 12px;
+}
+
+.vault-gate-card h1 {
+    margin: 0 0 12px;
+}
+
+.vault-gate-card > p {
+    line-height: 1.65;
+    color: var(--color-text-secondary, inherit);
+}
+
+.vault-gate-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.vault-gate-form input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+
+.vault-status-label {
+    margin: 4px 0 0;
+    color: var(--color-success, #269b71);
+    font-size: 0.85rem;
+}

@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { VaultProvider } from './context/VaultContext';
 import './styles/variables.css';
 import './styles/main.css';
 import './styles/components.css';
@@ -15,7 +16,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <BrowserRouter>
             <ThemeProvider>
                 <AuthProvider>
-                    <App />
+                    <VaultProvider>
+                        <App />
+                    </VaultProvider>
                 </AuthProvider>
             </ThemeProvider>
         </BrowserRouter>

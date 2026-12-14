@@ -16,13 +16,17 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import * as Crypto from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as ScreenCapture from 'expo-screen-capture';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import type { OtpAccount } from './src/lib/otp';
 import { decodeBase32, generateTotp, parseOtpAuthUri, secondsRemaining } from './src/lib/otp';
-import { createLocalVault, hasLocalVault, saveLocalVault, unlockLocalVault } from './src/lib/vaultStore';
+import { createLocalVault, hasLocalVault, restoreLocalVault, saveLocalVault, unlockLocalVault } from './src/lib/vaultStore';
+import { decryptMobileBackup, encryptMobileBackup, validateEncryptedMobileBackup, type EncryptedMobileBackup } from './src/lib/backupCrypto';
 
 const COLORS = {
   background: '#090B14',
@@ -36,6 +40,69 @@ const COLORS = {
   danger: '#F07878',
   success: '#65D6A5',
 };
+
+type BackupPasswordDialogProps = {
+  visible: boolean;
+  mode: 'export' | 'restore';
+  passphrase: string;
+  setPassphrase: (value: string) => void;
+  confirmPassphrase: string;
+  setConfirmPassphrase: (value: string) => void;
+  busy: boolean;
+  error: string;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+
+function BackupPasswordDialog({
+  visible, mode, passphrase, setPassphrase, confirmPassphrase,
+  setConfirmPassphrase, busy, error, onConfirm, onClose,
+}: BackupPasswordDialogProps) {
+  const exporting = mode === 'export';
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.dialog}>
+          <Text style={styles.modalTitle}>{exporting ? 'Create encrypted backup' : 'Restore encrypted backup'}</Text>
+          <Text style={styles.modalHint}>
+            {exporting
+              ? 'This passphrase encrypts the backup file. It is never uploaded. Keep the passphrase separate from the backup file.'
+              : 'Enter the backup passphrase. Restoring replaces the local vault on this device. The backup is decrypted locally.'}
+          </Text>
+          {error ? <Text style={styles.backupError}>{error}</Text> : null}
+          <TextInput
+            value={passphrase}
+            onChangeText={setPassphrase}
+            placeholder="Backup passphrase (14+ characters)"
+            placeholderTextColor={COLORS.muted}
+            style={styles.input}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {exporting ? (
+            <TextInput
+              value={confirmPassphrase}
+              onChangeText={setConfirmPassphrase}
+              placeholder="Confirm backup passphrase"
+              placeholderTextColor={COLORS.muted}
+              style={styles.input}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          ) : null}
+          <Pressable style={[styles.primaryButton, busy && styles.disabledButton]} disabled={busy || !passphrase} onPress={onConfirm}>
+            <Text style={styles.primaryButtonText}>{busy ? 'Processing…' : exporting ? 'Encrypt and share backup' : 'Decrypt and restore vault'}</Text>
+          </Pressable>
+          <Pressable style={styles.cancelButton} onPress={onClose} disabled={busy}>
+            <Text style={styles.cancelButtonText}>Cancel</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
 
 export default function App() {
   const [vaultExists, setVaultExists] = useState(false);
@@ -53,7 +120,14 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [backupMode, setBackupMode] = useState<'export' | 'restore'>('export');
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [backupPassphraseConfirm, setBackupPassphraseConfirm] = useState('');
+  const [backupError, setBackupError] = useState('');
+  const [pendingBackup, setPendingBackup] = useState<EncryptedMobileBackup | null>(null);
   const unlockedRef = useRef(false);
+  const lastInteractionRef = useRef(Date.now());
   const scanHandledRef = useRef(false);
 
   const isUnlocked = key !== null;
@@ -74,12 +148,19 @@ export default function App() {
   // Clear decrypted account data from React state whenever the app leaves the foreground.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' && unlockedRef.current) {
-        setAccounts([]);
-        setKey(null);
+      if (state !== 'active') {
+        if (unlockedRef.current) {
+          setAccounts([]);
+          setKey(null);
+        }
         setScannerOpen(false);
         setPendingScan(null);
         setManualOpen(false);
+        setBackupModalOpen(false);
+        setBackupPassphrase('');
+        setBackupPassphraseConfirm('');
+        setBackupError('');
+        setPendingBackup(null);
       }
     });
     return () => subscription.remove();
@@ -107,8 +188,25 @@ export default function App() {
     setScannerOpen(false);
     setPendingScan(null);
     setManualOpen(false);
+    setBackupModalOpen(false);
+    setBackupPassphrase('');
+    setBackupPassphraseConfirm('');
+    setBackupError('');
+    setPendingBackup(null);
     setNotice('Vault locked. Unlock again to view your codes.');
   }, []);
+
+  useEffect(() => {
+    if (!isUnlocked || scannerOpen || manualOpen || backupModalOpen || pendingScan) return;
+    const timer = setInterval(() => {
+      if (Date.now() - lastInteractionRef.current >= 120_000) lockVault();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isUnlocked, scannerOpen, manualOpen, backupModalOpen, pendingScan, lockVault]);
+
+  function registerActivity() {
+    lastInteractionRef.current = Date.now();
+  }
 
   async function handleCreateVault() {
     setBusy(true);
@@ -143,6 +241,112 @@ export default function App() {
       setNotice(error instanceof Error ? error.message : 'Could not unlock the local vault.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  function closeBackupDialog() {
+    setBackupModalOpen(false);
+    setBackupPassphrase('');
+    setBackupPassphraseConfirm('');
+    setPendingBackup(null);
+  }
+
+  async function pickEncryptedBackup() {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      if (asset.size && asset.size > 1_600_000) throw new Error('The backup file is too large.');
+      const raw = await FileSystem.readAsStringAsync(asset.uri);
+      if (raw.length > 1_600_000) throw new Error('The backup file is too large.');
+      const parsed: unknown = JSON.parse(raw);
+      setPendingBackup(validateEncryptedMobileBackup(parsed));
+      setBackupMode('restore');
+      setBackupPassphrase('');
+      setBackupPassphraseConfirm('');
+      setBackupError('');
+      setBackupModalOpen(true);
+      setNotice('Encrypted backup selected. Enter its backup passphrase to restore.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not read the selected backup.');
+    }
+  }
+
+  function openBackupExport() {
+    setBackupMode('export');
+    setPendingBackup(null);
+    setBackupPassphrase('');
+    setBackupPassphraseConfirm('');
+    setBackupError('');
+    setBackupModalOpen(true);
+  }
+
+  async function handleBackupConfirm() {
+    setBusy(true);
+    setNotice('');
+    setBackupError('');
+    try {
+      if (backupMode === 'export') {
+        if (backupPassphrase !== backupPassphraseConfirm) {
+          throw new Error('Backup passphrases do not match.');
+        }
+        if (backupPassphrase.length < 14) {
+          throw new Error('Use a backup passphrase with at least 14 characters.');
+        }
+        const backup = await encryptMobileBackup(
+          { version: 1, accounts, exportedAt: new Date().toISOString() },
+          backupPassphrase,
+          await Crypto.getRandomBytesAsync(16),
+          await Crypto.getRandomBytesAsync(12),
+        );
+        const fileName = `kevlify-mobile-backup-${Date.now()}.authpro`;
+        const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
+        await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(backup), { encoding: FileSystem.EncodingType.UTF8 });
+        if (!(await Sharing.isAvailableAsync())) throw new Error('System file sharing is unavailable on this device.');
+        setBackupModalOpen(false);
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Save your encrypted Kevlify backup',
+          UTI: 'public.json',
+        });
+        setNotice('Encrypted backup created. Store the file and backup passphrase separately.');
+      } else {
+        if (!pendingBackup) throw new Error('Select an encrypted backup file first.');
+        const restored = await decryptMobileBackup(pendingBackup, backupPassphrase) as { version?: number; accounts?: OtpAccount[] };
+        if (restored.version !== 1 || !Array.isArray(restored.accounts)) throw new Error('The decrypted backup has an invalid structure.');
+        const restoredAccounts = restored.accounts.map((account) => {
+          if (!account || typeof account.id !== 'string' || typeof account.issuer !== 'string' ||
+              typeof account.username !== 'string' || typeof account.secret !== 'string' ||
+              !['SHA1', 'SHA256', 'SHA512'].includes(account.algorithm) ||
+              ![6, 7, 8].includes(account.digits) || !Number.isInteger(account.period) ||
+              account.period < 15 || account.period > 120) {
+            throw new Error('The backup contains an unsupported authenticator record.');
+          }
+          decodeBase32(account.secret);
+          return account;
+        });
+        const replacement = await restoreLocalVault(restoredAccounts);
+        setAccounts(replacement.accounts);
+        setKey(replacement.key);
+        setVaultExists(true);
+        setBackupModalOpen(false);
+        setPendingBackup(null);
+        setBackupPassphrase('');
+        setBackupPassphraseConfirm('');
+        setNotice(`Restored ${replacement.accounts.length} authenticator(s) into a new encrypted local vault.`);
+      }
+    } catch (error) {
+      setBackupError(error instanceof Error ? error.message : 'The backup operation failed.');
+    } finally {
+      setBusy(false);
+      if (backupMode === 'export') {
+        setBackupPassphrase('');
+        setBackupPassphraseConfirm('');
+      }
     }
   }
 
@@ -280,15 +484,30 @@ export default function App() {
             {busy ? 'Please wait…' : vaultExists ? 'Unlock with biometrics' : 'Create secure vault'}
           </Text>
         </Pressable>
+        <Pressable style={styles.smallButton} onPress={pickEncryptedBackup} disabled={busy}>
+          <Text style={styles.smallButtonText}>Restore from encrypted backup</Text>
+        </Pressable>
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-        <Text style={styles.footerNote}>Keep a separate secure recovery plan. This first release does not sync or back up your vault.</Text>
+        <Text style={styles.footerNote}>No cloud sync. Use encrypted backups to move or recover your vault on another device.</Text>
+        <BackupPasswordDialog
+          visible={backupModalOpen}
+          mode={backupMode}
+          passphrase={backupPassphrase}
+          setPassphrase={setBackupPassphrase}
+          confirmPassphrase={backupPassphraseConfirm}
+          setConfirmPassphrase={setBackupPassphraseConfirm}
+          busy={busy}
+          error={backupError}
+          onConfirm={handleBackupConfirm}
+          onClose={closeBackupDialog}
+        />
         <ExpoStatusBar style="light" />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} onTouchStart={registerActivity}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <View>
@@ -304,6 +523,15 @@ export default function App() {
         <View style={styles.statusDot} />
         <Text style={styles.statusText}>ENCRYPTED ON THIS DEVICE</Text>
         <Text style={styles.localTag}>LOCAL ONLY</Text>
+      </View>
+
+      <View style={styles.backupActions}>
+        <Pressable onPress={openBackupExport} style={styles.smallButton}>
+          <Text style={styles.smallButtonText}>Export encrypted backup</Text>
+        </Pressable>
+        <Pressable onPress={pickEncryptedBackup} style={styles.smallButton}>
+          <Text style={styles.smallButtonText}>Restore backup</Text>
+        </Pressable>
       </View>
 
       <View style={styles.sectionHeader}>
@@ -423,6 +651,18 @@ export default function App() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <BackupPasswordDialog
+        visible={backupModalOpen}
+        mode={backupMode}
+        passphrase={backupPassphrase}
+        setPassphrase={setBackupPassphrase}
+        confirmPassphrase={backupPassphraseConfirm}
+        setConfirmPassphrase={setBackupPassphraseConfirm}
+        busy={busy}
+        error={backupError}
+        onConfirm={handleBackupConfirm}
+        onClose={closeBackupDialog}
+      />
       <ExpoStatusBar style="light" />
     </SafeAreaView>
   );
@@ -455,6 +695,7 @@ const styles = StyleSheet.create({
   statusStrip: { marginHorizontal: 20, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#24463E', backgroundColor: '#0E211F', flexDirection: 'row', alignItems: 'center' },
   statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.success, marginRight: 8 },
   statusText: { flex: 1, color: COLORS.success, fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  backupActions: { flexDirection: 'row', gap: 8, marginHorizontal: 20, marginTop: 12 },
   localTag: { color: COLORS.muted, fontSize: 9, fontWeight: '700' },
   sectionHeader: { marginHorizontal: 20, marginTop: 25, marginBottom: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { color: COLORS.text, fontWeight: '800', fontSize: 19 },
@@ -487,6 +728,7 @@ const styles = StyleSheet.create({
   modalTitle: { color: COLORS.text, fontSize: 19, fontWeight: '800', marginBottom: 8 },
   closeText: { color: COLORS.accent, fontWeight: '700', padding: 8 },
   modalHint: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginBottom: 16 },
+  backupError: { color: COLORS.danger, fontSize: 12, lineHeight: 18, marginBottom: 8 },
   cameraFrame: { height: 390, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000000', marginVertical: 16 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 20 },
   dialog: { backgroundColor: COLORS.panel, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: COLORS.border, maxWidth: 480, width: '100%', alignSelf: 'center' },

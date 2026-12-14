@@ -2,6 +2,7 @@ const initSqlJs = require('sql.js');
 const path = require('path');
 const fs = require('fs');
 const { Pool } = require('pg');
+const { getVerifiedPgConfig } = require('./verified-pg-config');
 
 const dbPath = process.env.DATABASE_PATH || path.join(__dirname, '../data/kevlify.db');
 const dbDir = path.dirname(dbPath);
@@ -16,10 +17,7 @@ async function initDatabase() {
   if (isPostgres) {
     if (!pgPool) {
       console.log('Initializing PostgreSQL connection...');
-      pgPool = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: { rejectUnauthorized: false } // Required for most cloud providers
-      });
+      pgPool = new Pool(getVerifiedPgConfig(process.env.DATABASE_URL));
     }
 
     // Create Tables for Postgres
@@ -88,10 +86,23 @@ async function createPostgresTables() {
       );
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS vaults (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+        vault_id TEXT NOT NULL,
+        version INTEGER NOT NULL CHECK (version = 1),
+        envelope_json TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     await client.query('CREATE INDEX IF NOT EXISTS idx_accounts_user_id ON accounts(user_id)');
     await client.query('CREATE INDEX IF NOT EXISTS idx_categories_user_id ON categories(user_id)');
   } catch (err) {
-    console.error('Error creating Postgres tables:', err);
+    console.error('Error creating Postgres tables:', err.message);
+    throw err;
   } finally {
     client.release();
   }
@@ -137,6 +148,19 @@ function createSqliteTables() {
       name TEXT NOT NULL,
       ranking INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS vaults (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      vault_id TEXT NOT NULL,
+      version INTEGER NOT NULL CHECK (version = 1),
+      envelope_json TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
   `);

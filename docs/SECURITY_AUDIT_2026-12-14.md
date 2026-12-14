@@ -169,3 +169,8 @@ Not yet verified:
 - React Native security guidance: https://reactnative.dev/docs/security
 - Expo SecureStore documentation: https://docs.expo.dev/versions/latest/sdk/securestore/
 - Expo Camera documentation: https://docs.expo.dev/versions/latest/sdk/camera/
+
+
+## Subsequent remediation status
+
+The findings above describe the deployed baseline observed before the security-branch changes. A separate [security release status](SECURITY_RELEASE_STATUS.md) records remediation code, local test evidence, deployment state, and remaining release gates. Do not interpret this baseline audit as a statement that the new code is live.

@@ -6,15 +6,15 @@ const morgan = require('morgan');
 const session = require('express-session');
 const path = require('path');
 const { Pool } = require('pg');
+const { getVerifiedPgConfig } = require('./db/verified-pg-config');
 const PgSession = require('connect-pg-simple')(session);
 
 const { initDatabase } = require('./db/database');
+const { requireCsrf } = require('./middleware/csrf');
 
 const authRoutes = require('./routes/auth');
 const googleAuthRoutes = require('./routes/google-auth');
-const accountRoutes = require('./routes/accounts');
-const categoryRoutes = require('./routes/categories');
-const backupRoutes = require('./routes/backup');
+const vaultRoutes = require('./routes/vault');
 const adminRoutes = require('./routes/admin');
 
 const app = express();
@@ -65,7 +65,7 @@ const corsOptions = {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie', 'X-CSRF-Token']
 };
 
 console.log('CORS Configured with custom logging function');
@@ -77,7 +77,7 @@ app.use(helmet({
 }));
 
 app.use(morgan(isProduction ? 'combined' : 'dev'));
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });
@@ -87,16 +87,14 @@ app.get('/api/health', (req, res) => {
 app.set('trust proxy', 1);
 
 const sessionPool = process.env.DATABASE_URL
-    ? new Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: { rejectUnauthorized: false }
-    })
+    ? new Pool(getVerifiedPgConfig(process.env.DATABASE_URL))
     : null;
 const sessionStore = sessionPool
-    ? new PgSession({ pool: sessionPool, createTableIfMissing: true, tableName: 'user_sessions' })
+    ? new PgSession({ pool: sessionPool, createTableIfMissing: true, tableName: 'user_sessions_v2' })
     : undefined;
 
 app.use(session({
+    name: 'kevlify.sid.v2',
     ...(sessionStore ? { store: sessionStore } : {}),
     secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
     resave: false,
@@ -110,11 +108,20 @@ app.use(session({
     }
 }));
 
+app.use(requireCsrf);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/auth', googleAuthRoutes);
-app.use('/api/accounts', accountRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/backup', backupRoutes);
+app.use('/api/vault', vaultRoutes);
+
+// Legacy routes wrote and returned plaintext OTP seeds. They are intentionally
+// disabled; existing legacy database rows are preserved until an approved migration.
+const legacyVaultApiDisabled = (req, res) => res.status(410).json({
+    error: 'The legacy plaintext vault API has been disabled. Use the encrypted vault API.'
+});
+app.use('/api/accounts', legacyVaultApiDisabled);
+app.use('/api/categories', legacyVaultApiDisabled);
+app.use('/api/backup', legacyVaultApiDisabled);
 app.use('/api/admin', adminRoutes);
 
 // if (isProduction) {
@@ -125,6 +132,9 @@ app.use('/api/admin', adminRoutes);
 // }
 
 app.use((err, req, res, next) => {
+    if (err.message === 'Not allowed by CORS') {
+        return res.status(403).json({ error: 'Origin is not allowed.' });
+    }
     console.error(err.stack);
     res.status(500).json({ error: 'Something went wrong!' });
 });
@@ -143,6 +153,8 @@ async function startServer() {
     }
 }
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
 
-module.exports = app;
+module.exports = { app, startServer };

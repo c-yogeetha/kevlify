@@ -48,6 +48,34 @@ export async function createLocalVault(): Promise<{ key: string; accounts: OtpAc
   return { key, accounts: [] };
 }
 
+export async function restoreLocalVault(accounts: OtpAccount[]): Promise<{ key: string; accounts: OtpAccount[] }> {
+  if (!Array.isArray(accounts)) throw new Error('Invalid backup contents.');
+  const db = await database();
+  // Read the current key first so a failed database write can roll back the
+  // SecureStore replacement instead of stranding the previous encrypted vault.
+  let previousKey: string | null;
+  try {
+    previousKey = await SecureStore.getItemAsync(KEY_NAME, AUTH_OPTIONS);
+  } catch {
+    throw new Error('Authenticate on this device before replacing the local vault.');
+  }
+
+  const key = bytesToHex(await Crypto.getRandomBytesAsync(32));
+  const encrypted = encryptVault(accounts, key, await Crypto.getRandomBytesAsync(12));
+  await SecureStore.setItemAsync(KEY_NAME, key, AUTH_OPTIONS);
+  try {
+    await writeEnvelope(db, encrypted);
+  } catch (error) {
+    if (previousKey) {
+      await SecureStore.setItemAsync(KEY_NAME, previousKey, AUTH_OPTIONS);
+    } else {
+      await SecureStore.deleteItemAsync(KEY_NAME);
+    }
+    throw error;
+  }
+  return { key, accounts };
+}
+
 export async function unlockLocalVault(): Promise<{ key: string; accounts: OtpAccount[] }> {
   const db = await database();
   const row = await db.getFirstAsync<EncryptedVault & { updated_at: number }>(

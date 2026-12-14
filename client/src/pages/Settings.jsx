@@ -1,110 +1,88 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import api from '../services/api';
+import { useVault } from '../context/VaultContext';
 import Spinner from '../components/Spinner';
 import BackupPasswordModal from '../components/BackupPasswordModal';
-import { encryptBackup, decryptBackup, downloadAuthProBackup, readAuthProFile } from '../utils/encryptedBackup';
+import { downloadEncryptedVault, readEncryptedVaultFile } from '../utils/vaultCrypto';
 
 function Settings() {
     const { user } = useAuth();
     const { theme, setTheme } = useTheme();
+    const { envelope, status, importVault, legacyStatus, deleteLegacyRecords } = useVault();
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
-    const [showExportModal, setShowExportModal] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
-    const [pendingImportFile, setPendingImportFile] = useState(null);
+    const [pendingImportEnvelope, setPendingImportEnvelope] = useState(null);
+    const [legacyCleanupLoading, setLegacyCleanupLoading] = useState(false);
 
-    async function handleExportEncrypted(password) {
-        setLoading(true);
+    function handleExportEncrypted() {
         setError('');
+        setMessage('');
         try {
-            const response = await api.get('/backup/export');
-
-            const encryptedBackup = await encryptBackup(response, password);
-
-            downloadAuthProBackup(encryptedBackup);
-
-            setMessage('Encrypted backup (.authpro) exported successfully!');
-            setShowExportModal(false);
+            if (!envelope) throw new Error('Create your encrypted vault before exporting a backup.');
+            downloadEncryptedVault(envelope);
+            setMessage('Encrypted vault backup downloaded. It can only be opened with your vault passphrase.');
         } catch (err) {
-            setError(err.message || 'Export failed');
-        } finally {
-            setLoading(false);
+            setError(err.message || 'Encrypted backup export failed.');
         }
     }
 
-    async function handleExportLegacy() {
-        setLoading(true);
-        setError('');
-        try {
-            const response = await api.get('/backup/export');
-            const blob = new Blob([JSON.stringify(response, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `kevlify-backup-${Date.now()}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            setMessage('Legacy backup (.json) exported successfully!');
-        } catch (err) {
-            setError(err.message || 'Export failed');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    async function handleImportFile(e) {
-        const file = e.target.files?.[0];
+    async function handleImportFile(event) {
+        const file = event.target.files?.[0];
         if (!file) return;
+        setError('');
+        setMessage('');
 
-        const isAuthPro = file.name.endsWith('.authpro');
-
-        if (isAuthPro) {
-            setPendingImportFile(file);
+        try {
+            const importedEnvelope = await readEncryptedVaultFile(file);
+            setPendingImportEnvelope(importedEnvelope);
             setShowImportModal(true);
-        } else {
-            await importLegacyBackup(file);
-        }
-
-        e.target.value = '';
-    }
-
-    async function handleImportEncrypted(password) {
-        if (!pendingImportFile) return;
-
-        setLoading(true);
-        setError('');
-        try {
-            const encryptedData = await readAuthProFile(pendingImportFile);
-
-            const decryptedBackup = await decryptBackup(encryptedData, password);
-
-            const replaceExisting = confirm('Replace existing accounts? Click Cancel to merge instead.');
-            await api.post('/backup/import', { backup: decryptedBackup, replaceExisting });
-
-            setMessage('Encrypted backup imported successfully! Refresh to see your accounts.');
-            setShowImportModal(false);
-            setPendingImportFile(null);
         } catch (err) {
-            setError(err.message || 'Import failed');
+            setError(err.message || 'This encrypted backup could not be read.');
         } finally {
-            setLoading(false);
+            event.target.value = '';
         }
     }
 
-    async function importLegacyBackup(file) {
+    async function handleDeleteLegacyRecords() {
+        const count = legacyStatus.legacyAccountCount;
+        if (!count) return;
+        const phrase = window.prompt(
+            `This permanently deletes ${count} legacy plaintext authenticator record(s) from the server. Only do this after you have re-added every account you still need into the encrypted vault. Type DELETE LEGACY to continue.`
+        );
+        if (phrase !== 'DELETE LEGACY') return;
+
+        setLegacyCleanupLoading(true);
+        setError('');
+        setMessage('');
+        try {
+            const result = await deleteLegacyRecords();
+            setMessage(`Removed ${result.deletedLegacyAccounts} legacy account record(s) and ${result.deletedLegacyCategories} legacy categor(ies) from the plaintext tables.`);
+        } catch (err) {
+            setError(err.message || 'Legacy data cleanup failed.');
+        } finally {
+            setLegacyCleanupLoading(false);
+        }
+    }
+
+    async function handleImportEncrypted(passphrase) {
+        if (!pendingImportEnvelope) return;
+        if (!window.confirm('Replace the encrypted vault currently associated with this account? This cannot be undone. Export a backup first if you need to preserve it.')) {
+            return;
+        }
+
         setLoading(true);
         setError('');
         try {
-            const text = await file.text();
-            const backup = JSON.parse(text);
-            const replaceExisting = confirm('Replace existing accounts? Click Cancel to merge instead.');
-            await api.post('/backup/import', { backup, replaceExisting });
-            setMessage('Backup imported successfully! Refresh to see your accounts.');
+            await importVault(pendingImportEnvelope, passphrase);
+            setMessage('Encrypted vault restored and unlocked successfully.');
+            setShowImportModal(false);
+            setPendingImportEnvelope(null);
         } catch (err) {
-            setError(err.message || 'Import failed');
+            setError(err.message || 'Encrypted vault import failed.');
+            throw err;
         } finally {
             setLoading(false);
         }
@@ -114,8 +92,7 @@ function Settings() {
         <article className="page settings-page">
             <h1>Settings</h1>
 
-            {loading && <Spinner message="Processing..." />}
-
+            {loading && <Spinner message="Processing encrypted backup..." />}
             {message && <div className="success-message" role="status">{message}</div>}
             {error && <div className="error-message" role="alert">{error}</div>}
 
@@ -130,6 +107,10 @@ function Settings() {
                         <label>Role</label>
                         <span className="badge">{user?.role}</span>
                     </div>
+                    <div className="setting-row">
+                        <label>Vault status</label>
+                        <span className="badge">{status === 'unlocked' ? 'Unlocked locally' : status}</span>
+                    </div>
                 </div>
             </section>
 
@@ -142,86 +123,64 @@ function Settings() {
                             <p>Choose your preferred color scheme</p>
                         </div>
                         <div className="theme-selector">
-                            <button
-                                className={`theme-btn ${theme === 'light' ? 'active' : ''}`}
-                                onClick={() => setTheme('light')}
-                                aria-pressed={theme === 'light'}
-                            >
-                                Light
-                            </button>
-                            <button
-                                className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
-                                onClick={() => setTheme('dark')}
-                                aria-pressed={theme === 'dark'}
-                            >
-                                Dark
-                            </button>
-                            <button
-                                className={`theme-btn ${theme === 'system' ? 'active' : ''}`}
-                                onClick={() => setTheme('system')}
-                                aria-pressed={theme === 'system'}
-                            >
-                                System
-                            </button>
+                            {['light', 'dark', 'system'].map((value) => (
+                                <button
+                                    key={value}
+                                    className={`theme-btn ${theme === value ? 'active' : ''}`}
+                                    onClick={() => setTheme(value)}
+                                    aria-pressed={theme === value}
+                                >
+                                    {value[0].toUpperCase() + value.slice(1)}
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
             </section>
 
             <section className="settings-section" aria-labelledby="backup-heading">
-                <h2 id="backup-heading">Backup & Restore</h2>
+                <h2 id="backup-heading">Encrypted vault backup</h2>
                 <div className="settings-card">
                     <div className="backup-warning">
-                        <strong>⚠️ Always keep a backup!</strong>
+                        <strong>Keep your vault passphrase and backup separately.</strong>
                         <p>
-                            Your .authpro backup is protected by the password you choose when exporting.
-                            Keep that password and a copy of the backup safe; the backup cannot be restored without it.
+                            The backup contains ciphertext only. The server does not receive the vault passphrase or
+                            the unwrapped vault key. Restore requires the vault passphrase used when the backup was created.
+                            If you lose both the passphrase and all unlocked devices, the data cannot be recovered.
                         </p>
                     </div>
 
                     <div className="backup-section">
-                        <h3>Export Backup</h3>
-                        <p>Choose your backup format:</p>
+                        <h3>Export encrypted vault</h3>
+                        <p>Download the current encrypted vault envelope as a .authpro file.</p>
                         <div className="settings-actions">
                             <button
                                 className="std-btn primary"
-                                onClick={() => setShowExportModal(true)}
-                                disabled={loading}
-                                aria-label="Export encrypted backup"
+                                onClick={handleExportEncrypted}
+                                disabled={!envelope || loading}
+                                aria-label="Export encrypted vault"
                             >
-                                🔒 Export Encrypted (.authpro)
-                            </button>
-                            <button
-                                className="std-btn outline"
-                                onClick={handleExportLegacy}
-                                disabled={loading}
-                                aria-label="Export legacy backup"
-                                title="Plain JSON backup (not recommended)"
-                            >
-                                📄 Export Legacy (.json)
+                                🔒 Export encrypted vault
                             </button>
                         </div>
-                        <p className="field-hint">
-                            <strong>Recommended:</strong> Use encrypted .authpro format for maximum security.
-                        </p>
                     </div>
 
                     <div className="backup-section">
-                        <h3>Import Backup</h3>
-                        <p>Restore from a previous backup file (.authpro or .json):</p>
+                        <h3>Restore encrypted vault</h3>
+                        <p>Only encrypted Kevlify .authpro backups are accepted. Legacy plaintext JSON backups are intentionally rejected.</p>
                         <div className="settings-actions">
                             <button
                                 className="std-btn outline"
-                                onClick={() => document.getElementById('import-file').click()}
+                                onClick={() => document.getElementById('import-encrypted-vault').click()}
                                 disabled={loading}
-                                aria-label="Import backup"
+                                aria-label="Import encrypted vault backup"
                             >
-                                📥 Import Backup
+                                📥 Import encrypted vault
                             </button>
                             <input
-                                id="import-file"
+                                id="import-encrypted-vault"
                                 type="file"
-                                accept=".authpro,.json"
+                                accept=".authpro,application/json"
                                 onChange={handleImportFile}
                                 style={{ display: 'none' }}
                             />
@@ -230,15 +189,60 @@ function Settings() {
                 </div>
             </section>
 
+            <section className="settings-section" aria-labelledby="legacy-heading">
+                <h2 id="legacy-heading">Legacy plaintext records</h2>
+                <div className="settings-card">
+                    {legacyStatus.legacyAccountCount > 0 ? (
+                        <>
+                            <div className="backup-warning">
+                                <strong>Legacy OTP records still exist on the server.</strong>
+                                <p>
+                                    The old web version stored these records in plaintext. They are no longer available through the app's account API, but the old rows remain in the database until you explicitly remove them. They are not automatically imported into the encrypted vault.
+                                </p>
+                                <p>
+                                    Re-scan or manually re-add each account you still need into the encrypted vault first. Verify its generated code against the issuing service before deleting the old row.
+                                </p>
+                                <p><strong>Records remaining:</strong> {legacyStatus.legacyAccountCount} account(s), {legacyStatus.legacyCategoryCount} categor(ies).</p>
+                            </div>
+                            <button
+                                className="std-btn danger"
+                                onClick={handleDeleteLegacyRecords}
+                                disabled={legacyCleanupLoading || status !== 'unlocked'}
+                            >
+                                {legacyCleanupLoading ? 'Removing legacy records…' : 'Delete legacy plaintext records'}
+                            </button>
+                        </>
+                    ) : (
+                        <p>No legacy plaintext authenticator records are associated with this account.</p>
+                    )}
+                </div>
+            </section>
+
             <section className="settings-section" aria-labelledby="security-heading">
-                <h2 id="security-heading">Security</h2>
+                <h2 id="security-heading">Vault security</h2>
                 <div className="settings-card">
                     <div className="setting-row">
                         <div>
-                            <strong>Live OTP Secret Storage</strong>
-                            <p>Live OTP seeds are currently stored in the server database without application-level encryption. Use dummy data only; do not add real 2FA secrets.</p>
+                            <strong>Client-side vault encryption</strong>
+                            <p>
+                                The browser generates a random 256-bit vault key. A separate passphrase-derived key
+                                wraps it using PBKDF2-HMAC-SHA-256, and AES-256-GCM encrypts the vault before upload.
+                                The server stores the encrypted envelope, not plaintext OTP secrets.
+                            </p>
                         </div>
-                        <span className="badge">Not encrypted</span>
+                        <span className="badge">Encrypted</span>
+                    </div>
+                    <div className="setting-row">
+                        <div>
+                            <strong>Automatic vault locking</strong>
+                            <p>The web vault locks when the page is hidden or after five minutes without user activity.</p>
+                        </div>
+                        <span className="badge">Enabled</span>
+                    </div>
+                    <div className="field-hint">
+                        This reduces server-side exposure; it does not protect an unlocked browser session from malware,
+                        malicious browser extensions, or script execution caused by an XSS vulnerability. Keep your
+                        browser and operating system updated and use a strong, unique vault passphrase.
                     </div>
                 </div>
             </section>
@@ -253,17 +257,10 @@ function Settings() {
             )}
 
             <BackupPasswordModal
-                isOpen={showExportModal}
-                onClose={() => setShowExportModal(false)}
-                onConfirm={handleExportEncrypted}
-                mode="export"
-            />
-
-            <BackupPasswordModal
                 isOpen={showImportModal}
                 onClose={() => {
                     setShowImportModal(false);
-                    setPendingImportFile(null);
+                    setPendingImportEnvelope(null);
                 }}
                 onConfirm={handleImportEncrypted}
                 mode="import"

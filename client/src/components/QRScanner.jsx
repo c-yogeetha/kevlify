@@ -23,27 +23,23 @@ function QRScanner({ onScan, onClose }) {
         if (isStoppingRef.current) return;
         isStoppingRef.current = true;
 
-        console.log('Stopping scanner...');
 
         const scanner = html5QrCodeRef.current;
         if (scanner) {
             try {
                 const state = scanner.getState();
-                console.log('Scanner state:', state);
 
                 if (state === Html5QrcodeScannerState.SCANNING) {
                     await scanner.stop();
-                    console.log('Scanner stopped successfully');
                 }
             } catch (e) {
-                console.log('Stop error:', e.message);
+                setError('Could not stop the camera cleanly. Close the scanner and retry.');
             }
 
             try {
                 scanner.clear();
-                console.log('Scanner cleared');
             } catch (e) {
-                console.log('Clear error:', e.message);
+                setError('Could not clear the camera preview.');
             }
         }
 
@@ -57,13 +53,12 @@ function QRScanner({ onScan, onClose }) {
                 if (stream) {
                     stream.getTracks().forEach(track => {
                         track.stop();
-                        console.log('Force stopped track:', track.label);
                     });
                     video.srcObject = null;
                 }
             });
         } catch (e) {
-            console.log('Force stop error:', e.message);
+            setError('Could not release the camera stream cleanly.');
         }
 
         // Clear the container
@@ -74,7 +69,6 @@ function QRScanner({ onScan, onClose }) {
 
         isStoppingRef.current = false;
         setScanning(false);
-        console.log('Cleanup complete');
     }
 
     async function startScanner() {
@@ -105,9 +99,8 @@ function QRScanner({ onScan, onClose }) {
                 () => { }
             );
 
-            console.log('Scanner started successfully');
         } catch (err) {
-            console.log('Start error:', err);
+            // Do not log scanner errors or QR payloads in the browser console.
             setError(
                 err.name === 'NotAllowedError'
                     ? 'Camera access denied. Please allow camera access to scan QR codes.'

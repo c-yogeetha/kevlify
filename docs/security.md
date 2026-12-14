@@ -1,67 +1,69 @@
-# Security
+# Kevlify security controls and limitations
 
-> **Current assessment:** See [the evidence-based security audit](SECURITY_AUDIT_2026-12-14.md) and [remediation/release plan](SECURITY_REMEDIATION_PLAN.md), updated 14 December 2026. The live website remains demonstration-only.
+This repository contains a reviewed baseline deployment and a separate security implementation branch. Do not confuse the branch's local test results with the state of the hosted website.
 
-This document describes the security controls present in the current Kevlify codebase and, importantly, the controls that are not yet implemented.
+## Live deployment status
 
-## Current deployment warning
+**The hosted Render website must remain demo-only until the security branch is merged, deployed, and passes its live release checks.** The currently deployed application was found to store OTP seeds in plaintext. See [the dated baseline audit](SECURITY_AUDIT_2026-12-14.md) and [current release status](SECURITY_RELEASE_STATUS.md).
 
-**The hosted demonstration must only be used with dummy data. Do not enter real authenticator secrets, recovery codes, or production 2FA seeds.**
+## Security branch design
 
-The live account-creation path submits the Base32 OTP seed to the Express API. The API stores that value in the PostgreSQL `accounts.secret_encrypted` column and returns account records to the authenticated client. Despite the column name, the value is not encrypted by the current account API. There is no application-level encryption-at-rest or zero-knowledge vault for live OTP secrets in this build.
+### End-to-end encrypted web vault
 
-The AES-GCM implementation described below protects exported `.authpro` backup files only. It does **not** protect OTP seeds while they are stored in the live database.
+- The browser generates a random 256-bit data-encryption key.
+- A separate vault passphrase is processed locally using PBKDF2-HMAC-SHA-256 (600,000 iterations) to derive a wrapping key.
+- AES-256-GCM wraps the random data key and encrypts the complete vault before upload.
+- A new random 96-bit nonce is generated for each data encryption operation.
+- The envelope is authenticated to the vault ID and signed-in owner ID using additional authenticated data.
+- The backend stores a versioned ciphertext envelope only. It has no vault decryption key.
+- The passphrase and unwrapped data key are not sent to the backend.
+- The regular website login password and vault passphrase are separate.
+- The web vault locks on page visibility loss and after five minutes of inactivity.
+- Encrypted `.authpro` files are the supported export/restore format. Legacy plaintext JSON backups are rejected.
 
-## Controls currently implemented
+A compromised, unlocked browser, malicious extension, or script execution caused by XSS can still access an unlocked vault. End-to-end encryption reduces server/database exposure; it does not protect a compromised endpoint.
 
-### Account authentication
+### Backend and session controls
 
-- Registration and login are handled by the Express backend.
-- Passwords are hashed with `bcryptjs` using 12 rounds; plaintext passwords are not stored.
-- Email and password input validation is performed with `express-validator`.
-- Authenticated endpoints use session middleware and `requireAuth`.
+- State-changing API requests require a session-bound CSRF token.
+- Login and registration endpoints have rate limits; Google login is also throttled.
+- Password and Google authentication regenerate the session ID.
+- The session cookie and PostgreSQL session table were versioned to avoid reusing old sessions.
+- PostgreSQL connections require certificate verification.
+- The Render static frontend has a Content-Security-Policy, anti-framing, content-type, referrer, and permissions headers.
+- Old plaintext account/category/backup endpoints are disabled (HTTP 410).
 
-### Sessions and transport
+### Legacy database records
 
-In production, the Express session cookie is configured with `secure: true`, `httpOnly: true`, `sameSite: 'none'`, and a 24-hour maximum age. The session store uses PostgreSQL through `connect-pg-simple`. Render provides HTTPS for the deployed service. The backend allows only configured CORS origins for browser requests with an Origin header.
+The security branch preserves legacy database rows and does not migrate them automatically. The UI can display per-user aggregate counts and provides a typed-confirmation deletion flow. Re-enrol accounts through the issuing service's own QR setup and verify codes before deleting any legacy row.
 
-### Security headers and database queries
+## Local test evidence
 
-- Helmet is enabled in the Express server.
-- Database access uses parameterized query helpers from the database layer.
-- Account and category API routes require an authenticated session and scope queries to the session user ID.
+The security branch currently has:
+- 7 browser-vault cryptographic unit tests.
+- 12 backend security/API tests.
+- 1 browser end-to-end test for registration, vault creation, dummy TOTP entry, API payload inspection, lock/unlock, encrypted export, and restore.
+- Zero known npm audit findings in the client and server trees at the last scan.
 
-### Encrypted backup exports
+The web tests use isolated local SQLite and synthetic dummy data. A passing local suite does not prove that the live Render/Neon deployment is correct. Production DB TLS connectivity, live headers, deployed API behavior, and legacy-record cleanup remain release gates.
 
-The `.authpro` backup flow encrypts the exported backup in the browser using the Web Crypto API:
+## Native mobile app
 
-| Component | Specification |
-|---|---|
-| Key derivation | PBKDF2 with SHA-256 |
-| PBKDF2 iterations | 100,000 |
-| Encryption | AES-256-GCM |
-| Salt | 16 random bytes |
-| Initialization vector | 12 random bytes |
+The Expo/React Native app is offline-only and is separate from the web backend. It supports:
+- TOTP QR scanning and manual seed entry.
+- AES-256-GCM encrypted local SQLite storage.
+- A random key protected by Android Keystore/iOS Keychain through Expo SecureStore and device authentication.
+- Background and idle locking, requested screen-capture prevention.
+- Encrypted file backup/restore using PBKDF2-HMAC-SHA-256 and AES-256-GCM.
 
-The user-supplied backup password is used to derive the encryption key and is not sent to the server by the backup encryption helper. A backup file still contains sensitive information once decrypted, so store the file and password securely. The legacy JSON export is not encrypted and should not be used for sensitive data.
+Local validation: 16 unit tests passed, TypeScript check passed, Android/iOS JavaScript bundle exports passed, Expo Doctor 20/20, and zero known npm audit findings at the last scan.
 
-## Not yet implemented
+**Not production-ready as a mobile release yet:** no signed APK/IPA or physical-device tests have been completed. Biometric and camera permission behavior, app reinstall, encrypted restore, and key invalidation require testing on real Android and iOS devices. The mobile app is not yet synchronized with the web vault.
 
-The following are required before Kevlify should be used with real 2FA secrets:
+## Known unsupported features
 
-1. Client-side encryption of every live OTP seed before it reaches the API.
-2. A deliberate vault key derivation and unlock flow, separate from the ordinary login session.
-3. Server-side storage of ciphertext and non-secret KDF metadata only; the API must never return plaintext OTP seeds.
-4. Key rotation, password-change, backup/restore, logout/lock, and cross-device recovery behavior.
-5. A migration path for any existing plaintext OTP records.
-6. Automated tests that verify plaintext secrets never appear in network payloads, API responses, database rows, logs, or backups that are meant to be encrypted.
+The current web and mobile release supports TOTP only. HOTP and Steam code generation are not enabled. Google OAuth is optional and requires a configured Google client ID. PIN lock is not a security control.
 
-A cosmetic PIN or UI lock is not a substitute for cryptographic vault encryption.
+## Release decision
 
-## Google sign-in
-
-Google sign-in is optional and requires valid OAuth client configuration. It is not configured on the current hosted deployment; email/password authentication is the tested sign-in method.
-
-## Security reporting
-
-Do not submit real credentials or OTP seeds in bug reports. Report suspected vulnerabilities privately to the project maintainer rather than posting secrets in a public issue.
+Do not store real OTP secrets in the live web deployment until the changes are merged and the deployed app passes the live release gates. Do not rely on the native app for primary accounts until signed builds and physical-device tests pass. See [SECURITY_RELEASE_STATUS.md](SECURITY_RELEASE_STATUS.md) for the exact checklist.

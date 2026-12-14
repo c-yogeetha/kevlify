@@ -11,6 +11,10 @@ function Login() {
     const navigate = useNavigate();
 
     useEffect(() => {
+        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+        // Do not load third-party sign-in scripts when OAuth is not configured.
+        if (!clientId) return undefined;
+
         const script = document.createElement('script');
         script.src = 'https://accounts.google.com/gsi/client';
         script.async = true;
@@ -18,27 +22,20 @@ function Login() {
         document.body.appendChild(script);
 
         script.onload = () => {
-            if (window.google && import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+            if (window.google) {
                 window.google.accounts.id.initialize({
-                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+                    client_id: clientId,
                     callback: handleGoogleResponse
                 });
                 window.google.accounts.id.renderButton(
                     document.getElementById('googleSignInButton'),
-                    {
-                        theme: 'outline',
-                        size: 'large',
-                        width: 400,
-                        text: 'signin_with'
-                    }
+                    { theme: 'outline', size: 'large', width: 400, text: 'signin_with' }
                 );
             }
         };
 
         return () => {
-            if (script.parentNode) {
-                script.parentNode.removeChild(script);
-            }
+            if (script.parentNode) script.parentNode.removeChild(script);
         };
     }, []);
 
@@ -123,11 +120,12 @@ function Login() {
                         {loading ? 'Signing in...' : 'Sign In'}
                     </button>
 
-                    <div className="auth-divider">
-                        <span>OR</span>
-                    </div>
-
-                    <div id="googleSignInButton" className="google-signin-wrapper"></div>
+                    {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                        <>
+                            <div className="auth-divider"><span>OR</span></div>
+                            <div id="googleSignInButton" className="google-signin-wrapper"></div>
+                        </>
+                    )}
                 </form>
 
                 <div className="auth-footer">
