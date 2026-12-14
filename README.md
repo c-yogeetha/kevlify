@@ -6,7 +6,7 @@ An open-source **web-based** two-factor authentication (2FA) project inspired by
 
 ## 🎯 About This Project
 
-Kevlify Authenticator is a **web implementation** of authenticator concepts, with a separate native mobile prototype under development. The web demo is currently useful for feature development and QA with synthetic data only. The mobile project is being built as an offline-first authenticator rather than a wrapper around the current web service.
+Kevlify Authenticator is a **web implementation** of authenticator concepts, with a separate native mobile prototype under development. The deployed web app now uses a client-side encrypted vault; the native app remains an offline prototype awaiting signed builds and physical-device validation. The mobile project is being built as an offline-first authenticator rather than a wrapper around the current web service.
 
 **Key Differences:**
 - 🌐 **Cross-Platform**: Works on desktop, mobile, and tablets without installation
@@ -17,7 +17,7 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 **Live demo:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com) · [Backend health](https://kevlify-backend-ydg9.onrender.com/api/health) · [Manual QA checklist](docs/MANUAL_TESTING.md)
 **Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Current release status](docs/SECURITY_RELEASE_STATUS.md) · [Remediation plan](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile app](mobile/README.md)
 
-> **Deployment status — NOT YET LIVE:** The security implementation is on `security/real-account-readiness`; Render still deploys `yogeetha`. The current website must still be treated as demo-only until the tested changes are merged, deployed, and live smoke-tested. Do not add real OTP secrets to the current deployment. See the [release status](docs/SECURITY_RELEASE_STATUS.md).
+> **Security status:** The encrypted web-vault implementation is deployed and passed live synthetic lifecycle checks. Create a new encrypted vault and re-enrol any needed authenticators from their issuing services; one old plaintext database row remains isolated until you verify and explicitly remove it in Settings. The mobile app is not yet a signed/device-validated release. See the [release status](docs/SECURITY_RELEASE_STATUS.md).
 
 **Credit**: This project builds upon the excellent foundation and ideas from [Stratum Auth](https://github.com/stratumauth/app). We highly recommend their Android app for mobile users seeking a privacy-focused, offline-first 2FA solution.
 
@@ -26,11 +26,11 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 ## ✨ Features
 
 ### 🔐 Security & Privacy
-- **Encrypted vault (security branch)** - Browser-side AES-256-GCM vault encryption with a passphrase-wrapped random key. The server stores ciphertext only after the security branch is deployed.
+- **Encrypted vault** - Browser-side AES-256-GCM vault encryption with a PBKDF2-wrapped random key. The server stores only the authenticated encrypted envelope.
 - **Security release status** - Deployment and live Neon verification are still pending; see the release-status document before entering real OTP seeds.
 - **Vault protection** - Not implemented in the current web deployment; the PIN helper is not an active or cryptographic vault lock.
 - **Role-Based Access Control** - Admin and user roles with different permissions
-- **Session controls (security branch)** - HTTP-only cookies, session rotation, session-bound CSRF tokens, login throttling, and PostgreSQL TLS verification are implemented and covered by local tests.
+- **Session controls** - HTTP-only cookies, session rotation, session-bound CSRF tokens, login throttling, and PostgreSQL TLS verification are deployed and live-tested.
 
 ### 🎨 User Experience
 - **Email/password authentication** - Account registration and sign-in with bcrypt password hashing. Google OAuth is optional and currently not configured on the live deployment.
@@ -192,7 +192,7 @@ Kevlify implements multiple layers of security:
 - **Password Hashing**: bcryptjs with 12 rounds
 - **Session Management**: Secure, HTTP-only, SameSite=None cookies
 - **Encrypted Backups**: `.authpro` exports use AES-256-GCM with PBKDF2 key derivation (100,000 iterations)
-- **Live OTP storage limitation**: Live OTP seeds are not yet encrypted at application level in the database; the hosted deployment is demo-only.
+- **Live OTP storage**: New web-vault secrets are encrypted client-side before upload. Pre-existing legacy data is isolated in the old table and must be re-enrolled and explicitly removed by the account owner.
 - **Role-Based Access Control**: Admin and user roles
 - **CORS Protection**: Configured for cross-origin security
 - **Helmet.js**: Security headers for Express

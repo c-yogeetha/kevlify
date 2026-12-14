@@ -4,7 +4,7 @@ This repository contains a reviewed baseline deployment and a separate security 
 
 ## Live deployment status
 
-**The hosted Render website must remain demo-only until the security branch is merged, deployed, and passes its live release checks.** The currently deployed application was found to store OTP seeds in plaintext. See [the dated baseline audit](SECURITY_AUDIT_2026-12-14.md) and [current release status](SECURITY_RELEASE_STATUS.md).
+**The hardened encrypted web vault is deployed and passed live synthetic lifecycle checks.** One pre-existing plaintext legacy row remains isolated and requires user re-enrolment plus explicit cleanup. The native mobile app remains a prototype. See [the dated baseline audit](SECURITY_AUDIT_2026-12-14.md) and [current release status](SECURITY_RELEASE_STATUS.md).
 
 ## Security branch design
 
@@ -39,13 +39,13 @@ The security branch preserves legacy database rows and does not migrate them aut
 
 ## Local test evidence
 
-The security branch currently has:
+The deployed web application was additionally tested live with synthetic credentials and a dummy TOTP seed:
 - 7 browser-vault cryptographic unit tests.
 - 12 backend security/API tests.
-- 1 browser end-to-end test for registration, vault creation, dummy TOTP entry, API payload inspection, lock/unlock, encrypted export, and restore.
+- 1 local and 1 live Chromium end-to-end test for registration, vault creation, dummy TOTP entry, API payload inspection, lock/unlock, encrypted export, and restore.
 - Zero known npm audit findings in the client and server trees at the last scan.
 
-The web tests use isolated local SQLite and synthetic dummy data. A passing local suite does not prove that the live Render/Neon deployment is correct. Production DB TLS connectivity, live headers, deployed API behavior, and legacy-record cleanup remain release gates.
+The automated browser tests use synthetic dummy data. The live run verified CORS, CSRF bootstrap, encrypted vault lifecycle, API payload secrecy, and backup restore. One pre-existing legacy plaintext row still requires re-enrolment and explicit cleanup. A passing test suite is not an independent security certification.
 
 ## Native mobile app
 

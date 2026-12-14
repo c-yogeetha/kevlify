@@ -1,70 +1,97 @@
 # Kevlify security release status — 14 December 2026
 
-## Current decision
+## Current deployment decision
 
-**Do not use the currently hosted website for real OTP secrets until the security branch is deployed and the live smoke tests below pass.** The existing Render services still deploy from `yogeetha`; the current work is on `security/real-account-readiness`. Local tests passing does not modify the website users are visiting.
+The hardened web-vault implementation is now deployed to the existing Render services. The live deployment has passed the synthetic browser lifecycle test and the live HTTP checks listed below. The web vault now sends and stores encrypted envelopes only; the previous plaintext account and backup APIs are disabled.
 
-## Web application changes implemented on the security branch
+This is **not an independent security certification** and does not protect an unlocked browser from XSS, malicious extensions, malware, or a compromised device. Use a unique vault passphrase and keep an encrypted backup. The native mobile app remains a prototype and is not yet a signed, device-validated release.
 
-- The browser generates a random 256-bit vault data key. It is wrapped with a separate vault passphrase using PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM.
-- The complete authenticator collection, including labels and secrets, is encrypted in the browser before upload. The browser never sends the passphrase or unwrapped data key to the backend.
-- The backend stores and returns a strict, versioned encrypted envelope only. It validates format, KDF parameters, sizes, owner ID, and rejects extra/plaintext fields.
-- Authenticated vault content is bound to the user's account ID through authenticated additional data.
-- Old plaintext account, category, and backup API routes return HTTP 410. Their implementation files have been removed from the active server code.
-- The old database rows are not automatically deleted. The app reports a per-user aggregate count and offers an explicit typed-confirmation cleanup action after the user has re-added and verified any needed accounts.
-- Encrypted `.authpro` export and restore are supported. Legacy plaintext JSON backup import is rejected.
-- CSRF tokens are session-bound and required for every state-changing API request.
-- Password and Google login are rate-limited. Password login and registration rotate the session ID.
-- The session cookie name and session table were versioned to invalidate old sessions without deleting the old session table.
-- PostgreSQL TLS uses explicit certificate verification (`rejectUnauthorized: true`).
-- The Render static site is configured with a restrictive Content-Security-Policy and other security headers.
-- Scanner debug logging that could expose QR-related runtime details has been removed.
-- Web vault locks on browser tab hiding and after five minutes of inactivity.
+## Production deployment
 
-## Test evidence in the isolated local environment
+- Frontend: https://kevlify-client-ydg9.onrender.com
+- Backend: https://kevlify-backend-ydg9.onrender.com
+- Git branch deployed by Render: `yogeetha`
+- Security implementation merge: `e8ac4adb2ec826f1a7afeff7fd387463a8cc6790`
+- Production CORS fix: `d7fce71babbc6a0d9624fb1b207f55a49df29428`
+- Session-store correction: `9e6398dec888833b604ce6bd0a498c85fb848053`
+- Both Render services report the security commits as live. The backend startup log confirms the PostgreSQL connection initialized and the server started in production mode.
 
-| Check | Result |
-|---|---:|
-| Web vault cryptographic unit tests | 7 passed |
-| Backend security/API tests | 12 passed |
-| Browser end-to-end test (registration, vault creation, dummy seed entry, API traffic inspection, lock/unlock, backup export/import) | 1 passed |
-| Web client production build | Passed |
-| Web client npm audit | 0 known vulnerabilities at time of scan |
-| Server npm audit | 0 known vulnerabilities at time of scan |
-| Mobile unit tests | 16 passed |
-| Mobile TypeScript check | Passed |
-| Android JavaScript bundle export | Passed |
-| iOS JavaScript bundle export | Passed |
-| Expo Doctor | 20/20 checks passed |
-| Mobile npm audit | 0 known vulnerabilities at time of scan |
+## Web security controls deployed
 
-The browser/backend tests use a fresh local SQLite database and synthetic data. **They do not test production Neon connectivity or prove the live deployment is secure.** The TLS config is unit-tested, but the actual Render-to-Neon connection must be verified from the deployed service logs and health checks.
+- Browser-generated random 256-bit vault key; separate vault passphrase processed locally using PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-256-GCM key wrapping.
+- Complete authenticator collection (including labels and OTP secrets) encrypted in the browser before upload. The server receives ciphertext, nonce/IV, format/KDF metadata, and account binding only; it never receives the passphrase or unwrapped data key.
+- Vault envelopes are versioned and authenticated to the vault ID and signed-in owner ID. The backend validates exact fields, owner binding, KDF parameters, sizes, and encoding.
+- State-changing requests require a session-bound CSRF token. The legitimate frontend origin is allowed; untrusted origins are rejected.
+- Password registration/login and Google login are throttled. Password and Google authentication regenerate the session ID. The cookie name is versioned to `kevlify.sid.v2`; the existing `user_sessions` table is reused, so old cookies are not accepted under the new cookie name.
+- PostgreSQL connections require certificate verification (`rejectUnauthorized: true`). Live startup completed the database initialization after this change.
+- The Render static site sends a restrictive Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS, strict referrer policy, and a camera-only permissions policy.
+- Old plaintext account/category/backup endpoints return HTTP 410. Legacy plaintext JSON backup import/export is not supported.
+- The web vault locks when its tab becomes hidden and after five minutes of inactivity.
+- Encrypted `.authpro` export and restore are supported. Wrong passphrases and tampered envelopes are rejected.
 
-## Existing production data
+## Live HTTP verification — 14 December 2026
 
-An aggregate-only query of the live Neon database found:
+| Check | Live result |
+|---|---|
+| Frontend homepage | HTTP 200 |
+| Frontend CSP | Present; restrictive policy includes `default-src 'self'`, blocks framing, restricts scripts/connect origins |
+| Other frontend headers | HSTS, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policies present |
+| Backend health | HTTP 200, `{"status":"ok"}` |
+| `GET /api/auth/csrf` with the real frontend origin | HTTP 200 |
+| CORS preflight from the real frontend origin | HTTP 204 |
+| CORS preflight from `https://untrusted.example` | HTTP 403 |
+| Unauthenticated `GET /api/vault` | HTTP 401 |
+| Legacy `GET /api/accounts` | HTTP 410 |
+| Legacy `GET /api/categories` | HTTP 410 |
+| Legacy `GET /api/backup/export` | HTTP 410 |
 
-- 1 user
-- 1 legacy account row in the old plaintext accounts table
-- 0 legacy category rows
+## Live browser test
 
-No OTP seed or account row contents were selected or displayed. The row is preserved. After the security version deploys, sign in, create a new encrypted vault, re-enrol the authenticator by scanning the issuing service's QR code, and verify the generated TOTP before deciding whether to delete that legacy row. Do not assume an old database row has been migrated.
+A Playwright test was run against the actual Render frontend and backend using a newly generated synthetic account and dummy seed. It passed the following sequence:
 
-## Native mobile status
+1. Register synthetic test account.
+2. Create a separate encrypted vault.
+3. Add a dummy TOTP seed.
+4. Inspect API request and response bodies and confirm the dummy seed does not appear in them.
+5. Verify a 6-digit code appears and lock/unlock the vault.
+6. Reject an incorrect vault passphrase.
+7. Export an encrypted `.authpro` backup and confirm the dummy seed is absent from the file.
+8. Reject a wrong backup passphrase; restore using the correct passphrase; verify the account appears after unlocking again.
 
-The native Expo app is offline-only and does not connect to the web backend. It supports TOTP QR scanning, manual entry, local AES-256-GCM encrypted SQLite storage, device-authenticated SecureStore key access, background/idle locking, screen-capture prevention, and passphrase-encrypted export/restore.
+Live Neon aggregate checks after this test showed one encrypted vault. A targeted boolean query confirmed the synthetic seed string was not present in the encrypted vault envelope. No OTP secret values were selected or displayed.
 
-**Not a release binary yet:** no signed APK or IPA has been produced in this workspace and no physical Android/iOS device has been tested. Biometric/Keystore/Keychain behavior, camera permission flows, app reinstall and backup restore must be verified on actual devices before using this mobile app as the daily authenticator.
+## Existing legacy database data — still requires user action
 
-## Deployment and live release gates
+The live Neon database still contains **one legacy row in the old plaintext `accounts` table**. It predates the encrypted-vault release and is not returned by the disabled legacy APIs. The row has not been read, migrated, or deleted.
 
-1. Push the tested security branch and merge it into the branch configured in Render (`yogeetha`).
-2. Confirm both Render deployments finish successfully. Confirm the backend can connect to Neon with TLS certificate verification and creates the `vaults` table and `user_sessions_v2` table.
-3. Verify frontend CSP and security headers on the live static site.
-4. Verify unauthenticated vault requests return 401; legacy account/backup endpoints return 410; wrong CSRF token returns 403; valid authenticated ciphertext save/read works.
-5. Create a fresh test account and perform the browser lifecycle with a synthetic seed. Inspect API traffic and database schema/values using synthetic test data only; confirm the seed is absent from server requests, responses, logs, and stored database fields.
-6. Re-enrol real accounts only after the above live checks pass. Re-enrol from each service's own security settings; a TOTP seed cannot be safely transferred from the legacy plaintext row through the old API.
-7. Remove the legacy plaintext row only after confirming it is no longer needed. The in-app cleanup requires explicit typed confirmation.
-8. Complete a physical-device test and independent security review before describing the native app or whole product as production-ready.
+To remove it safely:
+1. Sign in to the same website account and create/unlock its new encrypted vault.
+2. Re-enrol any authenticator you still need by opening that service's own 2FA settings and scanning its fresh setup QR code into the encrypted vault.
+3. Verify the displayed code against that service before removing the old row.
+4. In Settings, inspect the legacy-row count and use **Delete legacy plaintext records** only after verifying the old row is no longer needed. This requires typing the confirmation phrase.
 
-This status is evidence of implementation and test progress, not an independent security certification.
+Do not assume legacy secrets were automatically migrated. Never route a legacy seed through the removed plaintext API.
+
+## Native mobile app status
+
+The native Expo/React Native app is a separate offline-only authenticator. It implements:
+- TOTP QR scanning with a review/confirm step and manual TOTP entry.
+- SHA-1/SHA-256/SHA-512 TOTP generation with 6/7/8 digit support.
+- AES-256-GCM encrypted SQLite vault; random local key protected by Expo SecureStore and device authentication.
+- Background and two-minute inactivity locking; requested screen-capture prevention while unlocked.
+- Passphrase-encrypted file backup/restore using PBKDF2-HMAC-SHA-256 and AES-256-GCM.
+- No analytics, remote API, cloud sync, or web-vault connection.
+
+Validation: 16 mobile unit tests passed; TypeScript check passed; Android and iOS JavaScript bundle exports passed; Expo Doctor 20/20; mobile npm audit reported zero known vulnerabilities at the last scan.
+
+**Not a production mobile release yet:** no signed APK or IPA has been produced and no physical Android/iOS device has been tested. Biometric SecureStore, camera permissions, OS lockout/reinstall, and restore on an actual second device remain unverified. Do not treat this source prototype as a daily-use installable app yet. The web version is the currently deployed encrypted option.
+
+## Remaining release limitations
+
+- No independent third-party application/cryptographic security review has been completed.
+- Web endpoint security still depends on the browser and device being uncompromised while the vault is unlocked.
+- The old plaintext row needs to be re-enrolled and explicitly removed by the account owner.
+- Native mobile builds need signed APK/IPA and physical-device verification.
+- TOTP is supported; HOTP and Steam are not enabled in this release.
+
+Passing tests and live smoke checks are evidence of the tested behavior, not a guarantee that the application is immune to every attack.
