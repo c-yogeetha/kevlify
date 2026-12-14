@@ -1,5 +1,7 @@
 # Security
 
+> **Current assessment:** See [the evidence-based security audit](SECURITY_AUDIT_2026-12-14.md) and [remediation/release plan](SECURITY_REMEDIATION_PLAN.md), updated 14 December 2026. The live website remains demonstration-only.
+
 This document describes the security controls present in the current Kevlify codebase and, importantly, the controls that are not yet implemented.
 
 ## Current deployment warning

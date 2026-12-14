@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Kevlify Authenticator",
+    "slug": "kevlify-authenticator",
+    "scheme": "kevlify",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kevlify.authenticator"
+    },
+    "android": {
+      "package": "com.kevlify.authenticator",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Kevlify to scan authenticator QR codes.",
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Allow Kevlify to unlock your encrypted authenticator vault."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Kevlify to verify your identity before opening your vault."
+        }
+      ]
+    ]
+  }
+}
