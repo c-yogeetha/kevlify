@@ -16,7 +16,7 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
-            use: { ...devices['Desktop Chrome'], launchOptions: { channel: 'chrome' } },
+            use: { ...devices['Desktop Chrome'] },
         },
     ],
     webServer: {

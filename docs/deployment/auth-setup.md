@@ -223,57 +223,18 @@ To remove the PIN lock:
 
 ---
 
-## Backup & Restore
+## Encrypted Vault Backup & Restore
 
-### Why Backups Are Critical
+The current web app exports the already-encrypted vault envelope as a .authpro file from Settings. The server does not receive the vault passphrase or unwrapped vault key.
 
-Your **encryption keys** are stored locally in your browser. If you:
+1. Sign in and unlock the encrypted vault.
+2. Open Settings and select Export encrypted vault.
+3. Store the .authpro file securely. The file contains ciphertext, not plaintext OTP records.
+4. To restore, sign in to the same Kevlify user account, choose Restore encrypted vault, select the .authpro file, and enter the vault passphrase.
+5. Restore is owner-bound: a vault exported by one Kevlify user cannot be imported into a different user account.
+6. Legacy plaintext JSON backups are intentionally rejected. The old account/category/backup API routes return HTTP 410.
 
-- Clear browser data
-- Switch browsers
-- Use a different device
-
-...you will **lose access to your OTP secrets** unless you have a backup.
-
-### How to Create a Backup
-
-1. Log in to Kevlify Authenticator
-2. Navigate to **Settings**
-3. Scroll to "Backup & Restore" section
-4. Click **"Export Backup"**
-5. Save the JSON file securely
-
-> The backup file contains encrypted OTP data. You'll need your **backup password** to restore it.
-
-### How to Restore from Backup
-
-#### Option 1: From Login Page
-
-1. Navigate to `/login`
-2. Click **"Restore from Backup"** link
-3. Upload your backup JSON file
-4. Enter the backup password you chose when exporting it
-5. Your account and OTPs will be restored
-
-#### Option 2: From Settings
-
-1. Log in (if you still have access)
-2. Navigate to **Settings**
-3. Click **"Import Backup"**
-4. Upload backup file
-5. Confirm import
-
-### Backup Metadata
-
-Backups include:
-
-- `backup_date`: Timestamp of backup creation
-- `user_email`: Email associated with the backup
-- `version`: Backup format version
-- `accounts`: OTP account records (not encrypted at rest in the current build)
-- `categories`: Custom categories
-
----
+Keep the passphrase separate from the backup file. Losing the passphrase and all unlocked devices makes the encrypted vault unrecoverable.
 
 ## Testing
 
@@ -434,9 +395,9 @@ Backups include:
 ### 3. Encryption status
 
 - ✅ `.authpro` backup exports are encrypted client-side using PBKDF2 and AES-GCM.
-- ❌ Live OTP seeds are currently sent to the API and stored in PostgreSQL without application-level encryption.
-- ❌ A vault unlock flow and zero-knowledge storage for live OTP seeds are not implemented.
-- ⚠️ Use dummy data only. Do not store real 2FA seeds in the hosted deployment.
+- ✅ The browser encrypts the full vault with AES-256-GCM before upload; the server stores only the ciphertext envelope.
+- ✅ The browser unlocks locally using a PBKDF2-HMAC-SHA-256 passphrase-derived wrapping key.
+- ⚠️ One pre-existing legacy plaintext row was documented in the 14 December 2026 release status; re-enrol and verify any account still needed before explicit cleanup.
 
 ### 4. Backups
 
@@ -460,6 +421,6 @@ Backups include:
 - **PIN Lock**: Local UI gate for convenience (not encryption)
 - **Backup/Restore**: Critical for data recovery
 - **Dynamic Config**: Automatic environment detection
-- **Live OTP vault encryption**: Not yet implemented; see [security.md](../security.md).
+- **Live OTP vault encryption**: Implemented in the deployed web app; see [security.md](../security.md) and [SECURITY_RELEASE_STATUS.md](../SECURITY_RELEASE_STATUS.md).
 
 For questions or issues, please refer to the main [README.md](README.md) or contact the development team.

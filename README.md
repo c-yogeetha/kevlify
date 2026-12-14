@@ -1,23 +1,23 @@
 # Kevlify Authenticator
 
-An open-source **web-based** two-factor authentication (2FA) project inspired by [Stratum Auth](https://github.com/stratumauth/app). The current hosted web deployment is a demonstration only and is not approved for real OTP secrets.
+An open-source TOTP authenticator inspired by [Stratum Auth](https://github.com/stratumauth/app), with a browser-based encrypted vault and a separate offline-first native mobile prototype.
 
 ![Kevlify Logo](client/public/images/logos/logo.png)
 
 ## 🎯 About This Project
 
-Kevlify Authenticator is a **web implementation** of authenticator concepts, with a separate native mobile prototype under development. The deployed web app now uses a client-side encrypted vault; the native app remains an offline prototype awaiting signed builds and physical-device validation. The mobile project is being built as an offline-first authenticator rather than a wrapper around the current web service.
+Kevlify has two separate clients: a web app whose vault is encrypted in the browser before synchronization, and an offline-first Expo/React Native mobile prototype. The mobile project does not connect to the web backend.
 
 **Key Differences:**
 - 🌐 **Cross-Platform**: Works on desktop, mobile, and tablets without installation
-- ☁️ **Cloud persistence**: Account-based sync exists, but the current web vault stores OTP seeds in plaintext and is not approved for real secrets
+- ☁️ **Encrypted persistence**: The browser encrypts the full vault before upload; the server stores a versioned ciphertext envelope, not OTP seeds
 - 🔐 **Account authentication**: Email/password sign-in. Google OAuth is optional and is not configured on this deployment.
 - 🗄️ **Hybrid Database**: SQLite for local development, PostgreSQL for production
 
 **Live demo:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com) · [Backend health](https://kevlify-backend-ydg9.onrender.com/api/health) · [Manual QA checklist](docs/MANUAL_TESTING.md)
 **Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Current release status](docs/SECURITY_RELEASE_STATUS.md) · [Remediation plan](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile app](mobile/README.md)
 
-> **Security status:** The encrypted web-vault implementation is deployed and passed live synthetic lifecycle checks. Create a new encrypted vault and re-enrol any needed authenticators from their issuing services; one old plaintext database row remains isolated until you verify and explicitly remove it in Settings. The mobile app is not yet a signed/device-validated release. See the [release status](docs/SECURITY_RELEASE_STATUS.md).
+> **Security status:** The encrypted web vault is deployed and passed synthetic live-browser checks. One pre-existing row remains in the isolated legacy plaintext tables; re-enrol any account you still need, verify it, and explicitly clean up the old record in Settings. No independent third-party security certification has been completed. The native mobile app is not yet a signed/device-validated release. See [current release status](docs/SECURITY_RELEASE_STATUS.md).
 
 **Credit**: This project builds upon the excellent foundation and ideas from [Stratum Auth](https://github.com/stratumauth/app). We highly recommend their Android app for mobile users seeking a privacy-focused, offline-first 2FA solution.
 
@@ -27,8 +27,8 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 
 ### 🔐 Security & Privacy
 - **Encrypted vault** - Browser-side AES-256-GCM vault encryption with a PBKDF2-wrapped random key. The server stores only the authenticated encrypted envelope.
-- **Security release status** - Deployment and live Neon verification are still pending; see the release-status document before entering real OTP seeds.
-- **Vault protection** - Not implemented in the current web deployment; the PIN helper is not an active or cryptographic vault lock.
+- **Vault lifecycle** - Browser-side encryption, local unlock, visibility/inactivity locking, encrypted export/restore, and explicit legacy-row cleanup are implemented and covered by tests.
+- **Security limitations** - An unlocked browser/device remains in the trust boundary; no third-party security audit has been completed.
 - **Role-Based Access Control** - Admin and user roles with different permissions
 - **Session controls** - HTTP-only cookies, session rotation, session-bound CSRF tokens, login throttling, and PostgreSQL TLS verification are deployed and live-tested.
 
@@ -46,7 +46,7 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 - **OTP compatibility** - Web account cards currently generate TOTP; HOTP and Steam generation are not implemented in the current account-card path.
 - **Import/Export** - Backup and restore your authenticators
 - **Account management** - Add, edit selected metadata, delete, and categorize accounts; secret editing and reordering are not exposed in the current UI.
-- **Cloud persistence** - Account-based persistence exists, but the current server stores OTP seeds in plaintext. Do not use it for real account secrets.
+- **Cloud persistence** - The backend accepts only the authenticated encrypted-vault envelope. Legacy plaintext account/category/backup routes return HTTP 410.
 - **Native mobile prototype** - A separate offline-only Expo app is under development; it is not yet a signed or device-validated release.
 
 ---
@@ -62,7 +62,7 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 | Authentication | Express sessions + bcryptjs (email/password); optional Google OAuth not configured |
 | OTP Generation | otpauth |
 | QR Scanning | html5-qrcode |
-| Backup encryption | Web Crypto API (AES-GCM + PBKDF2 for `.authpro` exports) |
+| Vault encryption | Web Crypto API (AES-GCM + PBKDF2 for `.authpro` exports) |
 | Testing | Playwright |
 | Deployment | Render (Blueprint) |
 
@@ -71,7 +71,7 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 ## 📦 Quick Start
 
 ### Prerequisites
-- Node.js 18+ and npm
+- Node.js 20+ and npm
 - Git
 
 ### Installation
@@ -81,8 +81,11 @@ Kevlify Authenticator is a **web implementation** of authenticator concepts, wit
 git clone https://github.com/c-yogeetha/kevlify.git
 cd kevlify
 
-# Install all dependencies (client + server)
-npm run install:all
+# Install root, server, client and mobile dependencies
+npm ci
+(cd server && npm ci)
+(cd client && npm ci)
+(cd mobile && npm ci)
 
 # Set up environment variables
 cp server/.env.example server/.env
@@ -95,7 +98,7 @@ npm run dev
 
 The local frontend is available at `http://localhost:5173`. The deployed frontend is [https://kevlify-client-ydg9.onrender.com](https://kevlify-client-ydg9.onrender.com).
 
-For detailed setup instructions, see [docs/SETUP.md](docs/SETUP.md).
+For local and manual verification, see [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md). For current deployment/security details, see [docs/SECURITY_RELEASE_STATUS.md](docs/SECURITY_RELEASE_STATUS.md).
 
 ---
 
@@ -262,4 +265,3 @@ Contributions are welcome! Please:
 - **Live Demo**: [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com)
 - **GitHub**: [c-yogeetha/kevlify](https://github.com/c-yogeetha/kevlify)
 - **Stratum Auth** (Inspiration): [stratumauth/app](https://github.com/stratumauth/app)
-
