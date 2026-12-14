@@ -146,7 +146,9 @@ kevlify-authenticator/
 
 ## 🧪 Testing
 
-**Manual testing:** Follow the [Manual QA Checklist](docs/MANUAL_TESTING.md). It includes the live URL, test cases, expected results, and known unsupported features. Use dummy OTP data only.\n\n```bash
+**Manual testing:** Follow the [Manual QA Checklist](docs/MANUAL_TESTING.md). It includes the live URL, test cases, expected results, and known unsupported features. Use dummy OTP data only.
+
+```bash
 # Install Playwright browsers
 npx playwright install
 
