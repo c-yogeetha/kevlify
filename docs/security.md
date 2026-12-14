@@ -57,6 +57,14 @@ The Expo/React Native mobile prototype is offline-only and separate from the web
 
 It is not a production mobile release: no signed APK/IPA or physical-device verification has been completed. Do not treat the mobile source as a daily-use installable app until signed builds and real-device checks are complete.
 
+## Local MCP and Telegram approval bridge
+
+The optional MCP server is a separate local process. It reads a user-exported encrypted `.authpro` snapshot and does not connect to the hosted Kevlify backend. The vault passphrase is entered through a hidden local terminal prompt; it is not stored in the MCP `.env` file. Telegram receives the account label, the request purpose, and the approve/deny buttons, but never the TOTP secret or code.
+
+The AI client receives account metadata without seeds. A TOTP code is generated only after the paired private Telegram identity approves the exact request. Approval is single-use, short-lived, and rate-limited. However, once a code is released, it appears in the AI client's tool result and conversation context, so that provider may process it under its own data/retention terms. For sensitive accounts, manual code entry is safer. The bridge is local-only and is not a security certification or a guarantee against a compromised local device or AI account.
+
+The `.authpro` file is a snapshot; changes in the web vault require a new export and MCP process restart. No real Telegram bot pairing or external AI-provider connection is included in automated test evidence.
+
 ## Unsupported or incomplete features
 
 - The current web release supports TOTP; HOTP and Steam code generation are not enabled.

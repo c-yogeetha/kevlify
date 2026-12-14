@@ -1,0 +1,22 @@
+{
+  "name": "kevlify-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Kevlify TOTP MCP bridge with mandatory Telegram per-code approval",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/cli.js stdio",
+    "pair": "node src/cli.js pair",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "dotenv": "^16.6.1",
+    "otpauth": "^9.6.0",
+    "zod": "^4.6.7"
+  }
+}

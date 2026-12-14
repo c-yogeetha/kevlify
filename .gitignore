@@ -10,6 +10,15 @@ pnpm-debug.log*
 .env.local
 .env.production
 
+# Local MCP integration secrets/data
+mcp-server/.env
+mcp-server/.env.*
+!mcp-server/.env.example
+mcp-server/*.authpro
+mcp-server/telegram-pairing.json
+.kevlify-mcp/
+*.authpro
+
 # Build outputs
 dist/
 build/

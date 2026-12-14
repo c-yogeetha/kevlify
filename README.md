@@ -15,7 +15,7 @@ Kevlify has two separate clients: a web app whose vault is encrypted in the brow
 - 🗄️ **Hybrid Database**: SQLite for local development, PostgreSQL for production
 
 **Live demo:** [Kevlify Authenticator](https://kevlify-client-ydg9.onrender.com) · [Backend health](https://kevlify-backend-ydg9.onrender.com/api/health) · [Manual QA checklist](docs/MANUAL_TESTING.md)
-**Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Current release status](docs/SECURITY_RELEASE_STATUS.md) · [Remediation plan](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile app](mobile/README.md)
+**Security review:** [Evidence-based audit](docs/SECURITY_AUDIT_2026-12-14.md) · [Current release status](docs/SECURITY_RELEASE_STATUS.md) · [Remediation plan](docs/SECURITY_REMEDIATION_PLAN.md) · [Native mobile app](mobile/README.md) · [MCP/Telegram bridge](mcp-server/README.md)
 
 > **Security status:** The encrypted web vault is deployed and passed synthetic live-browser checks. One pre-existing row remains in the isolated legacy plaintext tables; re-enrol any account you still need, verify it, and explicitly clean up the old record in Settings. No independent third-party security certification has been completed. The native mobile app is not yet a signed/device-validated release. See [current release status](docs/SECURITY_RELEASE_STATUS.md).
 
@@ -47,6 +47,7 @@ Kevlify has two separate clients: a web app whose vault is encrypted in the brow
 - **Import/Export** - Backup and restore your authenticators
 - **Account management** - Add, edit selected metadata, delete, and categorize accounts; secret editing and reordering are not exposed in the current UI.
 - **Cloud persistence** - The backend accepts only the authenticated encrypted-vault envelope. Legacy plaintext account/category/backup routes return HTTP 410.
+- **AI access with explicit approval** - Optional local MCP server offers account metadata to MCP clients and releases a single TOTP code only after Telegram approves that exact request. See [MCP setup and safety](mcp-server/README.md).
 - **Native mobile prototype** - A separate offline-only Expo app is under development; it is not yet a signed or device-validated release.
 
 ---
@@ -62,8 +63,9 @@ Kevlify has two separate clients: a web app whose vault is encrypted in the brow
 | Authentication | Express sessions + bcryptjs (email/password); optional Google OAuth not configured |
 | OTP Generation | otpauth |
 | QR Scanning | html5-qrcode |
-| Vault encryption | Web Crypto API (AES-GCM + PBKDF2 for `.authpro` exports) |
-| Testing | Playwright |
+| Vault encryption | Web Crypto API (AES-256-GCM; PBKDF2-HMAC-SHA-256 key wrapping) |
+| AI integration | Local MCP v2 server + Telegram Bot API approval gate |
+| Testing | Playwright + Node test runner |
 | Deployment | Render (Blueprint) |
 
 ---
@@ -98,7 +100,7 @@ npm run dev
 
 The local frontend is available at `http://localhost:5173`. The deployed frontend is [https://kevlify-client-ydg9.onrender.com](https://kevlify-client-ydg9.onrender.com).
 
-For local and manual verification, see [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md). For current deployment/security details, see [docs/SECURITY_RELEASE_STATUS.md](docs/SECURITY_RELEASE_STATUS.md).
+For web manual verification, see [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md). For AI/MCP setup and manual tests, see [mcp-server/README.md](mcp-server/README.md) and [docs/MCP_MANUAL_TESTING.md](docs/MCP_MANUAL_TESTING.md). For current deployment/security details, see [docs/SECURITY_RELEASE_STATUS.md](docs/SECURITY_RELEASE_STATUS.md).
 
 ---
 
