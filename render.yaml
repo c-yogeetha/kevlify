@@ -22,10 +22,7 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: CORS_ORIGINS
-        fromService:
-          type: web
-          name: kevlify-client
-          property: host
+        value: https://kevlify-client-ydg9.onrender.com
 
   # FRONTEND SERVICE (Free Static Site)
   - type: web
