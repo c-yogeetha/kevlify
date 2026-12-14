@@ -37,16 +37,16 @@ function AccountBox({ account, onDelete, onEdit }) {
     useEffect(() => {
         let totp;
         try {
-            if (account.secret_encrypted && account.secret_encrypted !== 'ERROR_DECRYPTING') {
+            if (account.secret && account.secret !== 'ERROR_DECRYPTING') {
                 totp = new OTPAuth.TOTP({
-                    secret: OTPAuth.Secret.fromBase32(account.secret_encrypted),
+                    secret: OTPAuth.Secret.fromBase32(account.secret),
                     algorithm: ['SHA1', 'SHA256', 'SHA512'][account.algorithm] || 'SHA1',
                     digits: account.digits || 6,
                     period: account.period || 30
                 });
             }
         } catch (e) {
-            console.error('Invalid secret for', account.issuer, e);
+            // Invalid or unsupported TOTP data is kept out of console logs.
         }
 
         const update = () => {
@@ -64,13 +64,18 @@ function AccountBox({ account, onDelete, onEdit }) {
         update();
         const interval = setInterval(update, 1000);
         return () => clearInterval(interval);
-    }, [account.secret_encrypted, account.algorithm, account.digits, account.period]);
+    }, [account.secret, account.algorithm, account.digits, account.period]);
 
     const handleCopy = () => {
         if (!code || code === 'ERROR') return;
-        navigator.clipboard.writeText(code.replace(/\s/g, ''));
-        setIsCopied(true);
-        setTimeout(() => setIsCopied(false), 2000);
+        navigator.clipboard.writeText(code.replace(/\s/g, ''))
+            .then(() => {
+                setIsCopied(true);
+                setTimeout(() => setIsCopied(false), 2000);
+            })
+            .catch(() => {
+                // Clipboard failures must not expose the code in logs.
+            });
     };
 
     const handleEdit = (e) => {
@@ -100,7 +105,7 @@ function AccountBox({ account, onDelete, onEdit }) {
             role="button"
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && handleCopy()}
-            aria-label={`${account.issuer} account. Code: ${code}. Click to copy.`}
+            aria-label={`${account.issuer} account. Tap to copy the current code.`}
         >
             <div className="account-header">
                 <img

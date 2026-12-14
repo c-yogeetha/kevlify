@@ -51,7 +51,7 @@ function BackupPasswordModal({ isOpen, onClose, onConfirm, mode = 'export' }) {
         <Modal
             isOpen={isOpen}
             onClose={handleClose}
-            title={isExport ? 'Encrypt Backup' : 'Decrypt Backup'}
+            title={isExport ? 'Encrypt Backup' : 'Unlock Encrypted Vault'}
         >
             <form onSubmit={handleSubmit} className="backup-password-form">
                 {isExport ? (
@@ -65,7 +65,7 @@ function BackupPasswordModal({ isOpen, onClose, onConfirm, mode = 'export' }) {
                     </div>
                 ) : (
                     <p className="modal-description">
-                        Enter the password you used when creating this backup.
+                        Enter the vault passphrase that was used to encrypt this backup.
                     </p>
                 )}
 
@@ -77,17 +77,17 @@ function BackupPasswordModal({ isOpen, onClose, onConfirm, mode = 'export' }) {
 
                 <div className="form-group">
                     <label htmlFor="backup-password">
-                        {isExport ? 'Backup Password' : 'Password'}
+                        {isExport ? 'Backup Password' : 'Vault Passphrase'}
                     </label>
                     <input
                         id="backup-password"
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter a strong password"
+                        placeholder="Enter your vault passphrase"
                         required
                         autoFocus
-                        minLength={isExport ? 8 : 1}
+                        minLength={isExport ? 8 : 14}
                     />
                 </div>
 
@@ -122,7 +122,7 @@ function BackupPasswordModal({ isOpen, onClose, onConfirm, mode = 'export' }) {
                     >
                         {loading
                             ? (isExport ? 'Encrypting...' : 'Decrypting...')
-                            : (isExport ? 'Export' : 'Import')
+                            : (isExport ? 'Export' : 'Unlock & Restore')
                         }
                     </button>
                 </div>

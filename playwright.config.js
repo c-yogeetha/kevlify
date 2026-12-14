@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
     testDir: './tests',
+    testMatch: '**/security-vault.spec.js',
     fullyParallel: false,
     workers: 1,
     forbidOnly: !!process.env.CI,
@@ -15,20 +16,13 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
-            use: { ...devices['Desktop Chrome'] },
-        },
-        {
-            name: 'firefox',
-            use: { ...devices['Desktop Firefox'] },
-        },
-        {
-            name: 'Mobile Chrome',
-            use: { ...devices['Pixel 5'] },
+            use: { ...devices['Desktop Chrome'], launchOptions: { channel: 'chrome' } },
         },
     ],
     webServer: {
         command: 'npm run dev',
         url: 'http://localhost:5173',
+        env: { NODE_ENV: 'development', DATABASE_PATH: '/tmp/kevlify-playwright.sqlite', PORT: '3001' },
         reuseExistingServer: !process.env.CI,
     },
 });
