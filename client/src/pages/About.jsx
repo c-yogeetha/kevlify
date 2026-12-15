@@ -45,13 +45,13 @@ function About() {
                         <span className="section-label">Mission</span>
                         <h2>What is Kevlify?</h2>
                         <p>
-                            Kevlify is a secure, web-based authenticator that generates time-based
-                            one-time passwords (TOTP) and HMAC-based one-time passwords (HOTP).
+                            Kevlify is a web-based TOTP authenticator. It generates time-based one-time
+                            passwords using the secret stored inside your locally unlocked encrypted vault.
                         </p>
                         <p>
-                            Kevlify provides a browser-based interface and account synchronization through
-                            its backend. The current hosted version is a demonstration build and should only
-                            be used with dummy authenticator data.
+                            The browser encrypts the full vault before synchronizing it with the backend.
+                            The backend stores a validated encrypted envelope; decryption takes place in
+                            your browser after you enter your separate vault passphrase.
                         </p>
                         <p>
                             Our mission is to make strong authentication accessible to everyone
@@ -79,8 +79,8 @@ function About() {
                         <div className="highlight-number">01</div>
                         <h3>Compatibility</h3>
                         <p>
-                            Works with most providers and accounts supporting TOTP and HOTP
-                            authentication protocols.
+                            Works with services that support standard TOTP authenticator codes. HOTP
+                            and Steam code generation are not enabled in the current web release.
                         </p>
                     </div>
 
@@ -122,10 +122,11 @@ function About() {
 
                     <div className="highlight-card scroll-reveal">
                         <div className="highlight-number">06</div>
-                        <h3>Current Security Limitation</h3>
+                        <h3>Encrypted Vault</h3>
                         <p>
-                            Live OTP seeds are currently stored in the server-side database without
-                            application-level encryption. Do not use real 2FA secrets in this hosted build.
+                            AES-256-GCM encrypts the vault in the browser. PBKDF2-HMAC-SHA-256 derives the
+                            wrapping key from a separate vault passphrase. No independent third-party security
+                            audit has been completed.
                         </p>
                     </div>
                 </div>
@@ -143,14 +144,15 @@ function About() {
                         <span className="section-label">Security</span>
                         <h2>Security controls and current limitations</h2>
                         <p>
-                            Account passwords are hashed with bcrypt, and authenticated sessions use
-                            HTTP-only cookies over HTTPS. The encrypted .authpro backup export is
-                            protected in the browser using AES-GCM with a PBKDF2-derived key.
+                            Account passwords are hashed with bcrypt. Sessions use HTTP-only cookies over HTTPS,
+                            session-bound CSRF tokens and login rate limits. The browser encrypts the vault with
+                            AES-256-GCM before upload; the server stores only the validated ciphertext envelope.
                         </p>
-                        <p role="alert">
-                            The backup encryption does not protect live OTP records in the database.
-                            Application-level encryption for live OTP seeds and a secure vault unlock
-                            flow have not yet been implemented. Use dummy data only.
+                        <p>
+                            Legacy plaintext account, category and backup APIs return HTTP 410. Historical rows
+                            are not migrated automatically: re-enrol and verify any authenticator you still need
+                            before explicitly deleting its old record in Settings. A third-party security audit
+                            has not been completed.
                         </p>
                         <div className="security-specs">
                             <div className="spec-item">
@@ -162,12 +164,12 @@ function About() {
                                 <span>HTTP-only, Secure in production</span>
                             </div>
                             <div className="spec-item">
-                                <strong>Backup Encryption</strong>
+                                <strong>Vault Encryption</strong>
                                 <span>AES-256-GCM</span>
                             </div>
                             <div className="spec-item">
                                 <strong>Key Derivation</strong>
-                                <span>PBKDF2 with SHA-256</span>
+                                <span>PBKDF2-HMAC-SHA-256 · 600,000 iterations</span>
                             </div>
                         </div>
                     </div>

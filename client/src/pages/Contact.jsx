@@ -29,7 +29,7 @@ function Contact() {
                     <div className="hero-gradient"></div>
                 </div>
                 <div className="page-hero-content scroll-reveal">
-                    <span className="section-label">About Kevlify</span>
+                    <span className="section-label">Developer</span>
                     <h1>Meet the developer</h1>
                     <p>
                         We do not try to be perfect. We try to get better. We work in our own space,
@@ -55,11 +55,10 @@ function Contact() {
                         </p>
                         <div className="member-links">
                             <a href="mailto:1at24cs045@atria.edu" className="link-item">
-                                <img
-                                    src="/images/icons/email.png"
-                                    alt="Email icon - envelope symbol for email contact"
-                                    className="link-icon"
-                                />
+                                <svg className="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                                    <path d="m3 7 9 6 9-6" />
+                                </svg>
                                 <span>1at24cs045@atria.edu</span>
                             </a>
                             <a
@@ -107,15 +106,7 @@ function Contact() {
                 </div>
             </section>
 
-            <footer className="contact-page-footer scroll-reveal">
-                <p>
-                    &copy; 2025, All rights reserved. Built with passion at Atria Institute of Technology.
-                </p>
-                <p className="footer-note">
-                    No stickers to be made out of any element of this webpage.
-                </p>
-            </footer>
-        </article>
+       </article>
     );
 }
 

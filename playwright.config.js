@@ -2,12 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
     testDir: './tests',
-    testMatch: '**/security-vault.spec.js',
+    testMatch: ['**/auth.spec.js', '**/presentation.spec.js', '**/security-vault.spec.js', '**/account-management.spec.js'],
     fullyParallel: false,
     workers: 1,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
     reporter: 'html',
     use: {
         baseURL: 'http://localhost:5173',

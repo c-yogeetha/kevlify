@@ -1,19 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
 import HeroPreview from '../components/HeroPreview';
 import '../components/hero-preview.css';
 
 function Home() {
-    const { user, loading } = useAuth();
-    const navigate = useNavigate();
     const observerRef = useRef(null);
-
-    useEffect(() => {
-        if (!loading && user) {
-            navigate('/app', { replace: true });
-        }
-    }, [user, loading, navigate]);
 
     useEffect(() => {
         observerRef.current = new IntersectionObserver(
@@ -47,8 +38,8 @@ function Home() {
                         <span className="title-line accent">Digital Identity</span>
                     </h1>
                     <p className="hero-description">
-                        Open-source two-factor authentication for managing your TOTP and HOTP accounts.
-                        This hosted build is a demonstration and should be used with dummy data only.
+                        Open-source TOTP authentication with a browser-side encrypted vault.
+                        Your vault is unlocked locally and encrypted before it is synchronized.
                     </p>
                     <div className="hero-cta">
                         <Link to="/register" className="btn-primary">
@@ -82,8 +73,8 @@ function Home() {
                                 alt="Account sync icon"
                             />
                         </div>
-                        <h3>Account Sync</h3>
-                        <p>Sign in to access your saved authenticator entries from the hosted application.</p>
+                        <h3>Encrypted Vault Sync</h3>
+                        <p>Keep your encrypted authenticator vault available after signing in. The server stores ciphertext, not readable OTP seeds.</p>
                     </article>
 
                     <article className="feature-card scroll-reveal">
@@ -93,8 +84,8 @@ function Home() {
                                 alt="Protocol icon - interconnected nodes representing multiple authentication protocols"
                             />
                         </div>
-                        <h3>Multi-Protocol Support</h3>
-                        <p>Compatible with TOTP, HOTP, and Steam authenticators. Works with most 2FA providers.</p>
+                        <h3>TOTP Code Generation</h3>
+                        <p>Generate time-based one-time passwords with configurable SHA-1, SHA-256 or SHA-512 algorithms and 6, 7 or 8 digits.</p>
                     </article>
 
                     <article className="feature-card scroll-reveal">
@@ -149,14 +140,15 @@ function Home() {
                         <span className="section-label">Security</span>
                         <h2 className="section-title">Security controls and current status</h2>
                         <p>
-                            Account passwords are hashed with bcrypt, and authenticated sessions use
-                            HTTP-only cookies over HTTPS. Password-protected .authpro backup exports are
-                            encrypted in the browser with AES-GCM and a PBKDF2-derived key.
+                            The browser encrypts the complete vault with AES-256-GCM before upload. A separate
+                            passphrase-derived key (PBKDF2-HMAC-SHA-256, 600,000 iterations) wraps the random
+                            vault key. The backend validates and stores the encrypted envelope.
                         </p>
-                        <p role="alert">
-                            Important: live OTP seeds are currently stored in the server-side database without
-                            application-level encryption. Do not add real 2FA secrets to this hosted build.
-                            Use dummy data only until a properly tested encrypted-vault and unlock flow is released.
+                        <p>
+                            Authentication uses bcrypt password hashing, HTTP-only session cookies, session-bound
+                            CSRF protection, login rate limiting and verified PostgreSQL TLS. Older plaintext
+                            account and backup APIs are disabled. Any pre-existing legacy rows must be re-enrolled,
+                            verified and explicitly removed through Settings.
                         </p>
                         <ul className="security-list">
                             <li>
@@ -169,7 +161,7 @@ function Home() {
                             </li>
                             <li>
                                 <span className="check-icon">✓</span>
-                                Encrypted .authpro backup exports
+                                Client-side encrypted vault and .authpro backups
                             </li>
                             <li>
                                 <span className="check-icon">✓</span>
@@ -189,7 +181,7 @@ function Home() {
             <section className="cta-section scroll-reveal">
                 <div className="cta-content">
                     <h2>Ready to secure your accounts?</h2>
-                    <p>Try the authenticator with test accounts and dummy secrets.</p>
+                    <p>Create an account, unlock your encrypted vault and add a TOTP authenticator.</p>
                     <Link to="/register" className="btn-primary large">
                         Create Free Account
                         <span className="btn-arrow">→</span>

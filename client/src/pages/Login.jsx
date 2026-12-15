@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -12,7 +14,6 @@ function Login() {
 
     useEffect(() => {
         const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-        // Do not load third-party sign-in scripts when OAuth is not configured.
         if (!clientId) return undefined;
 
         const script = document.createElement('script');
@@ -22,17 +23,20 @@ function Login() {
         document.body.appendChild(script);
 
         script.onload = () => {
-            if (window.google) {
+            const button = document.getElementById('googleSignInButton');
+            if (window.google && button) {
                 window.google.accounts.id.initialize({
                     client_id: clientId,
                     callback: handleGoogleResponse
                 });
                 window.google.accounts.id.renderButton(
-                    document.getElementById('googleSignInButton'),
+                    button,
                     { theme: 'outline', size: 'large', width: 400, text: 'signin_with' }
                 );
             }
         };
+
+        script.onerror = () => setError('Google Sign-In could not load. Use email and password instead.');
 
         return () => {
             if (script.parentNode) script.parentNode.removeChild(script);
@@ -46,22 +50,41 @@ function Login() {
             await loginWithGoogle(response.credential);
             navigate('/app');
         } catch (err) {
-            setError(err.message || 'Google Sign-In failed');
+            setError(err.message || 'Google Sign-In failed. Please try again.');
         } finally {
             setLoading(false);
         }
     }
 
-    async function handleSubmit(e) {
-        e.preventDefault();
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (loading) return;
+
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!normalizedEmail) {
+            setError('Enter your email address.');
+            return;
+        }
+        if (!EMAIL_PATTERN.test(normalizedEmail)) {
+            setError('Enter a valid email address.');
+            return;
+        }
+        if (!password) {
+            setError('Enter your password.');
+            return;
+        }
+        if (password.length > 128) {
+            setError('Password must be 128 characters or fewer.');
+            return;
+        }
+
         setError('');
         setLoading(true);
-
         try {
-            await login(email, password);
+            await login(normalizedEmail, password);
             navigate('/app');
         } catch (err) {
-            setError(err.message || 'Login failed');
+            setError(err.message || 'Login failed. Check your credentials and try again.');
         } finally {
             setLoading(false);
         }
@@ -73,12 +96,12 @@ function Login() {
                 <div className="auth-header">
                     <img src="/images/logos/logo.png" alt="Kevlify Logo" className="auth-logo" />
                     <h1>Welcome Back</h1>
-                    <p>Sign in to access your authenticator</p>
+                    <p>Sign in to access your encrypted authenticator vault</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="auth-form" noValidate>
                     {error && (
-                        <div className="error-message" role="alert">
+                        <div id="login-error" className="error-message" role="alert" aria-live="polite">
                             {error}
                         </div>
                     )}
@@ -89,11 +112,18 @@ function Login() {
                             id="email"
                             type="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(event) => {
+                                setEmail(event.target.value);
+                                if (error) setError('');
+                            }}
                             placeholder="you@example.com"
                             required
                             autoComplete="email"
-                            aria-describedby={error ? 'error-message' : undefined}
+                            inputMode="email"
+                            autoCapitalize="none"
+                            spellCheck="false"
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? 'login-error' : undefined}
                         />
                     </div>
 
@@ -103,11 +133,15 @@ function Login() {
                             id="password"
                             type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="••••••••"
+                            onChange={(event) => {
+                                setPassword(event.target.value);
+                                if (error) setError('');
+                            }}
+                            placeholder="Enter your password"
                             required
                             autoComplete="current-password"
-                            minLength={8}
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? 'login-error' : undefined}
                         />
                     </div>
 

@@ -15,8 +15,8 @@ const Authenticator = lazy(() => import('./pages/Authenticator'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 function ProtectedRoute({ children }) {
-    const { user, loading } = useAuth();
-    if (loading) return <Spinner />;
+    const { user, loading, loggingOut } = useAuth();
+    if (loading || loggingOut) return <Spinner />;
     if (!user) return <Navigate to="/login" replace />;
     return children;
 }

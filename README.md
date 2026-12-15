@@ -56,17 +56,19 @@ Kevlify has two separate clients: a web app whose vault is encrypted in the brow
 
 | Component | Technology |
 |-----------|------------|
-| Frontend | React 18 + Vite |
-| Backend | Express.js + Node.js |
-| Database (Dev) | SQLite (sql.js) |
-| Database (Prod) | PostgreSQL |
-| Authentication | Express sessions + bcryptjs (email/password); optional Google OAuth not configured |
-| OTP Generation | otpauth |
-| QR Scanning | html5-qrcode |
-| Vault encryption | Web Crypto API (AES-256-GCM; PBKDF2-HMAC-SHA-256 key wrapping) |
-| AI integration | Local MCP v2 server + Telegram Bot API approval gate |
-| Testing | Playwright + Node test runner |
-| Deployment | Render (Blueprint) |
+| Web frontend | React 18.2 + Vite 7 + React Router 7 + CSS |
+| API backend | Node.js + Express 4 |
+| Database (Dev) | SQLite via sql.js |
+| Database (Prod) | Neon-hosted PostgreSQL 18 (AWS Singapore) |
+| Authentication | Express sessions + bcryptjs; PostgreSQL session store via connect-pg-simple; Google OAuth optional and not configured |
+| API protection | Session-bound CSRF, express-rate-limit, express-validator, Helmet and explicit CORS |
+| OTP generation | OTPAuth (TOTP in the current web release) |
+| QR scanning | html5-qrcode |
+| Vault encryption | Web Crypto API: AES-256-GCM + PBKDF2-HMAC-SHA-256 (600,000 iterations) |
+| AI integration | Separate local Node.js MCP v2 server + Telegram Bot API approval gate |
+| Mobile prototype | React Native 0.88 + Expo 58 + TypeScript 6; offline-first and separate from web backend |
+| Testing | Playwright, Vitest and Node.js test runner |
+| Deployment | Render static site + Render Node.js web service |
 
 ---
 

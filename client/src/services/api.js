@@ -53,7 +53,13 @@ async function request(endpoint, options = {}) {
     }
 
     if (!response.ok) {
-        const message = data.error || `Request failed with status ${response.status}`;
+        const validationError = Array.isArray(data.errors) ? data.errors[0] : null;
+        const validationMessage = validationError?.path === 'email'
+            ? 'Enter a valid email address.'
+            : validationError?.path === 'password'
+                ? 'Password must be between 8 and 128 characters.'
+                : validationError?.msg;
+        const message = data.error || validationMessage || `Request failed with status ${response.status}`;
         throw new Error(message);
     }
 

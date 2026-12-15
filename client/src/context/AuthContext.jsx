@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [loggingOut, setLoggingOut] = useState(false);
 
     useEffect(() => {
         checkAuth();
@@ -41,12 +42,23 @@ export function AuthProvider({ children }) {
     }
 
     async function logout() {
-        await api.post('/auth/logout');
-        setUser(null);
+        setLoggingOut(true);
+        try {
+            await api.post('/auth/logout');
+            // The caller navigates away from the protected route first, then
+            // calls this completion function to clear client-side auth state.
+            return () => {
+                setUser(null);
+                setLoggingOut(false);
+            };
+        } catch (error) {
+            setLoggingOut(false);
+            throw error;
+        }
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, checkAuth }}>
+        <AuthContext.Provider value={{ user, loading, loggingOut, login, loginWithGoogle, register, logout, checkAuth }}>
             {children}
         </AuthContext.Provider>
     );
