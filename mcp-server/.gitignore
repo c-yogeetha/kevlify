@@ -1,9 +1,0 @@
-node_modules/
-.env
-.env.*
-!.env.example
-*.authpro
-*.backup
-telegram-pairing.json
-*.log
-coverage/
